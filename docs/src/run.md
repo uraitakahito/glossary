@@ -119,12 +119,14 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 
 ## 利用者と bot
 
-| 名 | 種類 | 役 | 使う所 |
-|---|---|---|---|
-| `admin` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
-| `pm` | 利用者（Product Manager） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
-| `glossary-writer` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossary`・`glossaryTerm` に Create・EditAll・ViewAll） | 用語を移す・足す時だけ |
-| `glossary-reader` | bot | `GlossaryReader`（自前の役。policy `GlossaryReaderPolicy`: `glossary`・`glossaryTerm` に ViewAll だけ） | 断片の書き出し・MCP。token は期限なし。読むと 200、書くと 403 |
+| 名 | email（login に使う） | 種類 | 役 | 使う所 |
+|---|---|---|---|---|
+| `admin` | `admin@open-metadata.org` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
+| `pm` | `pm@open-metadata.org` | 利用者（Product Manager） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
+| `glossary-writer` | `glossary-writer@open-metadata.org` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossary`・`glossaryTerm` に Create・EditAll・ViewAll） | 用語を移す・足す時だけ |
+| `glossary-reader` | `glossary-reader@open-metadata.org`（bot なので login しない。token で読む） | bot | `GlossaryReader`（自前の役。policy `GlossaryReaderPolicy`: `glossary`・`glossaryTerm` に ViewAll だけ） | 断片の書き出し・MCP。token は期限なし。読むと 200、書くと 403 |
+
+login は `POST /api/v1/users/login` に `{"email": "<上の email>", "password": "<password を base64 にした物>"}` を送る。password を生のまま送ると 400 になる。`~/.config/glossary/` の password の file は終わりに改行があるので、落としてから base64 にする（改行ごと base64 にすると 401 になる）。書く利用者が無効の間（soft delete）も 401 になる。
 
 > [!WARNING]
 > **読む bot に `DataConsumer` も `DefaultBotRole` も付けない。**どちらも方針 `DataConsumerPolicy` を含み、その `DataConsumerPolicy-EditRule` が、どの資源（`All`）にも EditDescription・EditTags・EditGlossaryTerms・EditTier を許す。`DefaultBotRole` は bot を作ると既定で付く。初めは読む bot に `DataConsumer` と `DefaultBotRole` を付けていて、読む token で承認済みの項の説明を直せた（台帳 #1022。bot の直しは承認に回らないので、PM の承認を通らずに正本が替わりうる）。2026-12-05 に役を `GlossaryReader` だけにした。確かめは次の 3 つ:
