@@ -4,38 +4,173 @@
 
 立てる前に、ai の config の folders に `../glossary` が在るか（`roster start` に宣言の警告が出ないか）を見る。folders に無いうちは、この repo の環境の宣言を guard が読まず、止めない。
 
-この頁は、立てる前の見立て（t-4c67 の plan-4 の段 B）。起こし方の命令と確かめた結果は、立てた DevOps Engineer 担当が書き足す。
+2026-12-05 に DevOps Engineer 担当が下の命令で立て、門を通した（t-4c67 の段 B）。
 
 ## 構え
 
 版は OpenMetadata 2.1.1（どの image も arm64 あり）。
 
-| container | image | 役 |
-|---|---|---|
-| `openmetadata-db.box` | `openmetadata/db:2.1.1`（MySQL） | 用語と版・承認の Task。volume `openmetadata-db-data-v1` |
-| `openmetadata-search.box` | `elasticsearch:9.3.0`（heap 1 GB が既定） | 画面の検索と一覧。volume `openmetadata-search-data-v1` |
-| `openmetadata-migrate.box` | `openmetadata/server:2.1.1` の `openmetadata-ops.sh migrate` | DB の表を合わせる。起こすたびに 1 度流れて終わる |
-| `openmetadata.box` | `openmetadata/server:2.1.1`（heap 1 GB が既定） | 画面と API。`127.0.0.1:8808` → 中の `8585` |
+| container | image | 役 | memory（`-m`）・CPU |
+|---|---|---|---|
+| `openmetadata-db.box` | `docker.io/openmetadata/db:2.1.1`（MySQL） | 用語と版・承認の Task。volume `openmetadata-db-data-v1` | 1 GiB・2 |
+| `openmetadata-search.box` | `docker.elastic.co/elasticsearch/elasticsearch:9.3.0`（heap 1 GB） | 画面の検索と一覧。volume `openmetadata-search-data-v1` | 2 GiB・2 |
+| `openmetadata-migrate.box` | `docker.io/openmetadata/server:2.1.1` の `openmetadata-ops.sh migrate` | DB の表を合わせる。起こすたびに 1 度流れて終わる | 1.5 GiB・2 |
+| `openmetadata.box` | `docker.io/openmetadata/server:2.1.1`（heap 1 GB） | 画面と API。`127.0.0.1:8808` → 中の `8585` | 2 GiB・2 |
 
-- network は `openmetadata`。外（127.0.0.1）に出すのは server の口だけ。DB と検索 engine は出さない。
-- Airflow（ingestion）は外す: `PIPELINE_SERVICE_CLIENT_ENABLED=false`。用語集には要らない見込み。
-- Apple の `container` に compose は無いので、公式の `docker/docker-compose-quickstart/docker-compose.yml` を、container ごとの `container run` に書き直す。
+- network は `openmetadata`。外（127.0.0.1）に出すのは server の口だけ。DB と検索 engine は出さない。同じ network の container は、名（`openmetadata-db.box` など）で引ける。
+- Airflow（ingestion）は外す: `PIPELINE_SERVICE_CLIENT_ENABLED=false`。用語集と承認の Task は、Airflow 無しで動く（下の「門」）。server の log に `PipelineServiceClient is required for DefaultLogStorage` の ERROR が出るが、ingestion を使わないので害は無い。
+- Apple の `container` に compose は無いので、公式の `docker/docker-compose-quickstart/docker-compose.yml`（tag `2.1.1-release`）を、container ごとの `container run` に書き直した。
+- OpenMetadata の image は Docker Hub（`docker.io/openmetadata/...`）から取る。公式の compose の `docker.getcollate.io/...` は、Apple の `container` が「別の domain の認可 server」として断る（`refusing insecure credential exchange`）。
+
+## 秘密の置き場
+
+どれも repo の外の `~/.config/glossary/`（folder は mode 700・file は 600）に置く。docs・命令の例・ページ・PR・メッセージには値を書かない。
+
+| file | 中身 | 使う所 |
+|---|---|---|
+| `jwt/private_key.der`・`jwt/public_key.der` | JWT の署名の鍵（自分で作った RSA 2048） | server と migrate に読むだけで mount（`/etc/om-jwt`） |
+| `openmetadata.env` | `FERNET_KEY`・`JWT_KEY_ID`（公式の既定の値から替えた） | server と migrate の `--env-file` |
+| `openmetadata-db.env` | `MYSQL_ROOT_PASSWORD` | DB の `--env-file` |
+| `openmetadata-admin-password` | 替えた admin の password | 管理の API・画面 |
+| `openmetadata-pm-password` | Product Manager の利用者 `pm` の password | 画面で承認する |
+| `openmetadata-writer-password` | 書く利用者 `glossary-writer` の password | 用語を移す・足す時だけ |
+| `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | 断片の書き出し |
+
+鍵の作り方（初めの 1 度。`~/.config/glossary/jwt` で）:
+
+```sh
+openssl genrsa -out key.pem 2048
+openssl pkcs8 -topk8 -inform PEM -outform DER -in key.pem -out private_key.der -nocrypt
+openssl rsa -in key.pem -pubout -outform DER -out public_key.der
+rm key.pem
+chmod 600 private_key.der public_key.der
+```
+
+## 起こす
+
+guard の宣言に当たる命令は `roster infra run openmetadata -- <命令>` で打つ。image の pull と migrate の間は、ほかの重い物を入れない。
+
+```sh
+# 初めの 1 度
+container image pull --platform linux/arm64 docker.io/openmetadata/db:2.1.1
+container image pull --platform linux/arm64 docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+container image pull --platform linux/arm64 docker.io/openmetadata/server:2.1.1
+container network create openmetadata
+container volume create openmetadata-db-data-v1
+container volume create openmetadata-search-data-v1
+# elasticsearch は uid 1000 で動くので、volume の持ち主を替える（しないと failed to obtain node locks で落ちる）
+container run --rm -v openmetadata-search-data-v1:/d docker.io/library/rust:1.100.0-alpine chown 1000:0 /d
+
+# DB と検索 engine
+container run -d --name openmetadata-db.box --network openmetadata \
+  -v openmetadata-db-data-v1:/var/lib/mysql \
+  --env-file ~/.config/glossary/openmetadata-db.env \
+  -m 1G -c 2 docker.io/openmetadata/db:2.1.1 --sort_buffer_size=10M
+container run -d --name openmetadata-search.box --network openmetadata \
+  -v openmetadata-search-data-v1:/usr/share/elasticsearch/data \
+  -m 2G -c 2 -e discovery.type=single-node -e "ES_JAVA_OPTS=-Xms1024m -Xmx1024m" -e xpack.security.enabled=false \
+  docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+```
+
+DB が `openmetadata_db` を開け、検索 engine の `_cluster/health` が green か yellow になってから（初めは 15 秒ほど）、migrate と server:
+
+```sh
+container exec openmetadata-search.box curl -s localhost:9200/_cluster/health
+
+# migrate（流れて終わる。2 度目からは container delete openmetadata-migrate.box してから）
+container run --name openmetadata-migrate.box --network openmetadata -m 1536M -c 2 \
+  --env-file ~/.config/glossary/openmetadata.env \
+  -v ~/.config/glossary/jwt:/etc/om-jwt:ro \
+  -e DB_HOST=openmetadata-db.box -e ELASTICSEARCH_HOST=openmetadata-search.box \
+  -e PIPELINE_SERVICE_CLIENT_ENABLED=false \
+  -e RSA_PUBLIC_KEY_FILE_PATH=/etc/om-jwt/public_key.der -e RSA_PRIVATE_KEY_FILE_PATH=/etc/om-jwt/private_key.der \
+  -e "OPENMETADATA_HEAP_OPTS=-Xmx1G -Xms1G" \
+  docker.io/openmetadata/server:2.1.1 ./bootstrap/openmetadata-ops.sh migrate
+
+# server
+container run -d --name openmetadata.box --network openmetadata -p 127.0.0.1:8808:8585 -m 2G -c 2 \
+  --env-file ~/.config/glossary/openmetadata.env \
+  -v ~/.config/glossary/jwt:/etc/om-jwt:ro \
+  -e DB_HOST=openmetadata-db.box -e ELASTICSEARCH_HOST=openmetadata-search.box \
+  -e PIPELINE_SERVICE_CLIENT_ENABLED=false \
+  -e RSA_PUBLIC_KEY_FILE_PATH=/etc/om-jwt/public_key.der -e RSA_PRIVATE_KEY_FILE_PATH=/etc/om-jwt/private_key.der \
+  -e "OPENMETADATA_HEAP_OPTS=-Xmx1G -Xms1G" \
+  docker.io/openmetadata/server:2.1.1
+```
+
+roster の guard に通す時は、`-v` の左に `~` でなく絶対の path を書く（guard は値を変数や `$(...)` で書くと断る）。
+
+> [!WARNING]
+> `-p` には必ず `127.0.0.1:` を書く。`-p 8808:8585` と書くと LAN に開く。
+
+migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と `WorkFlow Completed` が出る。`GlossaryTermApprovalWorkflow not found or error updating` の行は、初めて流した時に出るが、害は無い（承認の workflow は server が起きる時に置く）。
+
+## 確かめる
+
+1. `container list` で `openmetadata.box`・`openmetadata-db.box`・`openmetadata-search.box` が running（`openmetadata-migrate.box` は stopped で終わっている）。
+2. `curl -s http://127.0.0.1:8808/api/v1/system/version` が `{"version":"2.1.1",…}` を返す（起きるまで 20 秒ほど）。
+3. `lsof -nP -iTCP:8808 -sTCP:LISTEN` が `127.0.0.1:8808` だけを出す（`*:` で始まる行があれば LAN に開いている）。DB（3306）と検索（9200）は host に出ていない。
+4. `curl -s http://127.0.0.1:8808/api/v1/system/config/jwks` の鍵（`n`）が、`~/.config/glossary/jwt/public_key.der` の modulus と同じ（公式の鍵のままでない）。
+5. 既定の `admin` の password で login すると 401。
+
+2026-12-05 の結果: 1〜5 はみな通った。
+
+## 利用者と bot
+
+| 名 | 種類 | 役 | 使う所 |
+|---|---|---|---|
+| `admin` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
+| `pm` | 利用者（Product Manager） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
+| `glossary-writer` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossary`・`glossaryTerm` に Create・EditAll・ViewAll） | 用語を移す・足す時だけ |
+| `glossary-reader` | bot | `DataConsumer` | 断片の書き出し。token は期限なし。書くと 403 |
+
+> [!IMPORTANT]
+> **bot が作った・直した項では、承認の workflow（`GlossaryTermApprovalWorkflow`）が起きない。**項は Draft のままで、reviewer に Task が届かない（server の log に `glossaryTerm-entityCreated` の合図が出ない）。だから書く側は bot でなく、bot でない利用者 `glossary-writer` にした（同じ役で作った項は In Review になる）。bot に書かせ直さない。
+
+### 書く利用者を無効にする・戻す
+
+`glossary-writer` は、用語を移し終えたら無効にする（t-4c67 の段 C の後。t-4c67 の担当が知らせる）。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。
+
+```sh
+# admin の token で（login は POST /api/v1/users/login。password は base64）
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:8808/api/v1/users/name/glossary-writer   # id を見る
+curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:8808/api/v1/users/<id>         # 無効にする
+curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"id":"<id>"}' http://127.0.0.1:8808/api/v1/users/restore                                          # 戻す
+```
+
+2026-12-05 に、無効で login が 401・戻すと 200 になるのを確かめた。
 
 ## 初めの確かめ（門）
 
-画面・用語集・承認の Task が Airflow 無しで動くかは、確かめていない（推し）。起こしたら初めに:
+2026-12-05 の結果:
 
-1. 用語集を 1 つ作り、reviewer を Product Manager の利用者にする。
-2. 書く bot で項を 1 つ作る（In Review になる）。
-3. Product Manager の役の者が、画面の Task で承認する（Approved になる）。
+1. 用語集 `gate-check`（門の確かめ）を作り、reviewer を `pm` にした。→ 通った。
+2. 書く利用者 `glossary-writer` で項 `gate-term-writer` を作った。→ 25 秒ほどで In Review になり、`pm` に承認の Task が届いた。
+   - 初めは書く bot で作ったが、Draft のままだった（上の IMPORTANT）。
+3. `pm` が Task を承認した（API の `POST /api/v1/tasks/<id>/resolve` に `{"resolutionType":"Approved"}`。画面の Task の承認と同じ）。→ 項は Approved になった。
 
-通らなければ、そこで止めて、足す container（ingestion）と memory・負荷を書き直し、TPM 担当に相談し直す。
+Airflow（ingestion）は足さなくてよい。
 
-## 守り
+## memory と負荷
 
-- 既定の admin（`admin@open-metadata.org` / `admin`）の password を替える。
-- 公式の compose は repo に入っている RSA 鍵（`conf/private_key.der`）を JWT の署名に使う。自分で作った鍵に替える。
-- bot は 2 つ:
-  - 読むだけの bot（役 `DataConsumer`）: 断片の書き出しが使う。
-  - 書く bot（用語集の項を作り直せる役）: 用語を移す・足す時だけ。移し終えたら token を取り消し、次に要る時に作り直す。
-- 秘密（bot の token・替えた admin の password・自分で作る JWT の鍵（private と public））は、どれも repo の外の `~/.config/glossary/`（folder は mode 700・file は 600。例 `openmetadata-reader-token`・`openmetadata-writer-token`）に置き、container には mount か file から読む env で渡す。公式の compose の `conf/private_key.der` を repo の下に作って置き替えない。docs・命令の例・ページ・PR には値を書かない。
+2026-12-05、立てた後に `container stats --no-stream` で見た値:
+
+| container | 使う量 / 上限 |
+|---|---|
+| `openmetadata-search.box` | 1.79 GiB / 2 GiB |
+| `openmetadata.box` | 1.31 GiB / 2 GiB |
+| `openmetadata-db.box` | 0.90 GiB / 1 GiB |
+
+- 立てる間の load は 6 以下（pull・migrate とも）。
+- 検索 engine は上限に近い（heap 1 GB の外に、OS の file cache と JVM の外の memory を使う）。用語が数千を越える・画面の検索が遅い・container が落ちる（`container list` で stopped、log に `OutOfMemoryError` か kill の跡）時は、`-m 3G` と `ES_JAVA_OPTS=-Xms1536m -Xmx1536m` に上げる（heap は `-m` の半分ほどにとどめる）。DB も 1 GiB の上限近くなので、落ちる時は `-m 2G` にする。上げる時は TPM 担当に相談する（手続き「TPM に相談」）。
+
+## 止める・起こし直す
+
+```sh
+container stop openmetadata.box openmetadata-search.box openmetadata-db.box
+container start openmetadata-db.box openmetadata-search.box
+container start openmetadata.box       # DB と検索が答えてから
+```
+
+host の機械を起こし直すと止まったままになる。`container system start` の後に上の `start` を打ち、「確かめる」をする。版を上げる時は、新しい image で migrate を流し直してから server を起こす。
