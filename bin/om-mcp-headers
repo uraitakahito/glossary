@@ -1,0 +1,16 @@
+#!/bin/sh
+# Claude Code の MCP の headersHelper: OpenMetadata の token の file を読み、header の JSON を stdout に出す（docs/src/mcp.md）。
+# roster が担当の席を起こす時に渡す（.claude/roles/config.jsonc の mcp.openmetadata）。Claude Code が、つなぐ時に shell で動かす。
+#
+# 読む file（repo の外。値は stdout にだけ出し、引数・stderr・log に出さない）:
+#   GLOSSARY_OM_TOKEN_FILE  既定 ~/.config/glossary/openmetadata-reader-token（読むだけの bot）
+#
+# token は JWT（base64url の字と .）だけを受ける。空の file・空白・" や \ が混じった file は、
+# 壊れた header を送らずに、file の path だけを stderr に出して 1 で終わる（roster mcp check と roster hello の警告に出る）。
+set -eu
+
+f=${GLOSSARY_OM_TOKEN_FILE:-$HOME/.config/glossary/openmetadata-reader-token}
+[ -r "$f" ] || { echo "om-mcp-headers: token の file が読めない: $f（docs/src/mcp.md）" >&2; exit 1; }
+t=$(tr -d '\n' < "$f")
+printf '%s' "$t" | grep -Eqx '[A-Za-z0-9._-]+' || { echo "om-mcp-headers: token の形が合わない（空・空白・\" など）: $f" >&2; exit 1; }
+printf '{"Authorization": "Bearer %s"}' "$t"

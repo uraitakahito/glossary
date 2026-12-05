@@ -1,5 +1,5 @@
 #!/bin/sh
-# bin/export・bin/check-fragments・bin/pull の試験（OpenMetadata と GitHub は読まない）。
+# bin/export・bin/check-fragments・bin/pull・bin/om-mcp-headers の試験（OpenMetadata と GitHub は読まない）。
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d)
@@ -91,5 +91,18 @@ printf '{"version": "v1", "dir": "/tmp/abs", "terms": []}\n' > "$t/use/absdir.js
 if (cd "$t/use" && "$here/bin/pull" absdir.json > /dev/null 2>&1); then fail "pull が絶対 path の dir を受けた"; fi
 printf '{"version": "v1", "dir": "d", "terms": ["castlist/../x"]}\n' > "$t/use/badterm.json"
 if (cd "$t/use" && "$here/bin/pull" badterm.json > /dev/null 2>&1); then fail "pull が合わない項の名を受けた"; fi
+
+# om-mcp-headers: token の file から header の JSON を出す。file が無い・空・空白入り・" 入りは 1 で、stderr に値を出さない
+printf 'aaa.bbb-c_d.e\n' > "$t/jwt"
+[ "$(GLOSSARY_OM_TOKEN_FILE="$t/jwt" "$here/bin/om-mcp-headers")" = '{"Authorization": "Bearer aaa.bbb-c_d.e"}' ] || fail "om-mcp-headers の JSON"
+GLOSSARY_OM_TOKEN_FILE="$t/jwt" "$here/bin/om-mcp-headers" | jq -e '.Authorization | startswith("Bearer ")' > /dev/null || fail "om-mcp-headers の出力が JSON でない"
+if GLOSSARY_OM_TOKEN_FILE="$t/nope" "$here/bin/om-mcp-headers" > /dev/null 2>&1; then fail "om-mcp-headers が無い file で 0"; fi
+: > "$t/empty"
+if GLOSSARY_OM_TOKEN_FILE="$t/empty" "$here/bin/om-mcp-headers" > /dev/null 2>&1; then fail "om-mcp-headers が空の file で 0"; fi
+for bad in 'aa bb' 'aa"bb' 'aa\\bb' "$(printf 'aa\rbb')"; do
+  printf '%s\n' "$bad" > "$t/badjwt"
+  if GLOSSARY_OM_TOKEN_FILE="$t/badjwt" "$here/bin/om-mcp-headers" > /dev/null 2> "$t/err"; then fail "om-mcp-headers が合わない token を受けた: $bad"; fi
+  if grep -qF "$bad" "$t/err"; then fail "om-mcp-headers が token の値を stderr に出した"; fi
+done
 
 echo "test: みな通った"
