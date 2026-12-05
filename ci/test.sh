@@ -97,6 +97,11 @@ printf 'aaa.bbb-c_d.e\n' > "$t/jwt"
 [ "$(GLOSSARY_OM_TOKEN_FILE="$t/jwt" "$here/bin/om-mcp-headers")" = '{"Authorization": "Bearer aaa.bbb-c_d.e"}' ] || fail "om-mcp-headers の JSON"
 GLOSSARY_OM_TOKEN_FILE="$t/jwt" "$here/bin/om-mcp-headers" | jq -e '.Authorization | startswith("Bearer ")' > /dev/null || fail "om-mcp-headers の出力が JSON でない"
 if GLOSSARY_OM_TOKEN_FILE="$t/nope" "$here/bin/om-mcp-headers" > /dev/null 2>&1; then fail "om-mcp-headers が無い file で 0"; fi
+# どの locale でも、訳に file の path がそのまま出る（macOS の /bin/sh の bash 3.2 は、UTF-8 の locale で $f の直後の全角の字を変数の名に読む）
+for loc in C en_US.UTF-8; do
+  if LC_ALL=$loc GLOSSARY_OM_TOKEN_FILE="$t/nope" /bin/sh "$here/bin/om-mcp-headers" > /dev/null 2> "$t/err"; then fail "om-mcp-headers が無い file で 0（${loc}）"; fi
+  grep -qF "読めない: $t/nope（" "$t/err" || fail "om-mcp-headers の訳に file の path が出ない（${loc}）"
+done
 : > "$t/empty"
 if GLOSSARY_OM_TOKEN_FILE="$t/empty" "$here/bin/om-mcp-headers" > /dev/null 2>&1; then fail "om-mcp-headers が空の file で 0"; fi
 for bad in 'aa bb' 'aa"bb' 'aa\\bb' "$(printf 'aa\rbb')"; do

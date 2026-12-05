@@ -10,7 +10,7 @@
 set -eu
 
 f=${GLOSSARY_OM_TOKEN_FILE:-$HOME/.config/glossary/openmetadata-reader-token}
-[ -r "$f" ] || { echo "om-mcp-headers: token の file が読めない: $f（docs/src/mcp.md）" >&2; exit 1; }
+[ -r "$f" ] || { echo "om-mcp-headers: token の file が読めない: ${f}（docs/src/mcp.md）" >&2; exit 1; }
 t=$(tr -d '\n' < "$f")
-printf '%s' "$t" | grep -Eqx '[A-Za-z0-9._-]+' || { echo "om-mcp-headers: token の形が合わない（空・空白・\" など）: $f" >&2; exit 1; }
+printf '%s' "$t" | grep -Eqx '[A-Za-z0-9._-]+' || { echo "om-mcp-headers: token の形が合わない（空・空白・\" など）: ${f}" >&2; exit 1; }
 printf '{"Authorization": "Bearer %s"}' "$t"

@@ -33,7 +33,7 @@ for f in "$dir"/*.md; do
   name=${fqn#*.}
   b=$(basename "$f" .md)
   if [ "$b" != "$fqn" ] && [ "$b" != "$name" ]; then
-    echo "check-fragments: $f: file の名が頭の行の項（$fqn）と違う" >&2
+    echo "check-fragments: $f: file の名が頭の行の項（${fqn}）と違う" >&2
     status=1
   fi
   want=$(printf '%s' "$head" | sed -E 's/.* sha256:([0-9a-f]{12}).*/\1/')
