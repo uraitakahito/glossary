@@ -1,5 +1,5 @@
 #!/bin/sh
-# bin/export・bin/check-fragments・bin/pull・bin/om-mcp-headers の試験（OpenMetadata と GitHub は読まない）。
+# bin/export・bin/check-fragments・bin/pull・bin/om-mcp-headers・bin/om-mcp-write-headers の試験（OpenMetadata と GitHub は読まない）。
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d)
@@ -109,5 +109,25 @@ for bad in 'aa bb' 'aa"bb' 'aa\\bb' "$(printf 'aa\rbb')"; do
   if GLOSSARY_OM_TOKEN_FILE="$t/badjwt" "$here/bin/om-mcp-headers" > /dev/null 2> "$t/err"; then fail "om-mcp-headers が合わない token を受けた: $bad"; fi
   if grep -qF "$bad" "$t/err"; then fail "om-mcp-headers が token の値を stderr に出した"; fi
 done
+
+# om-mcp-write-headers: PAT が無ければ login して作り、使い回し、期限の 10 分前に作り直して前の PAT を取り消す。値を引数に載せない
+printf 'pass word\n' > "$t/pw"
+w() { PATH="$here/ci/testdata/omw:$PATH" FAKE_CURL_LOG="$t/wlog" FAKE_STATE="$t/wstate" GLOSSARY_OM_URL=http://om.test \
+  GLOSSARY_OM_WRITER_PASSWORD_FILE="$t/pw" GLOSSARY_OM_WRITER_PAT_FILE="$t/pat" "$here/bin/om-mcp-write-headers"; }
+[ "$(w)" = '{"Authorization": "Bearer pat.jwt.1"}' ] || fail "om-mcp-write-headers が PAT を作らない"
+[ -n "$(find "$t/pat" -perm 600)" ] || fail "PAT の file が 600 でない"
+[ "$(jq -r .id "$t/pat")" = id-1 ] || fail "PAT の id を控えていない"
+[ "$(w)" = '{"Authorization": "Bearer pat.jwt.1"}' ] || fail "om-mcp-write-headers が PAT を使い回さない"
+[ "$(cat "$t/wstate")" = 1 ] || fail "期限の内に PAT を作り直した"
+jq '.expiry = (now * 1000 + 60000 | floor)' "$t/pat" > "$t/pat.tmp" && mv "$t/pat.tmp" "$t/pat"
+[ "$(w)" = '{"Authorization": "Bearer pat.jwt.2"}' ] || fail "期限の近い PAT を作り直さない"
+grep -qx 'id-1' "$t/wstate.revoked" || fail "前の PAT を取り消さない"
+if grep -q -e 'pass' -e 'cGFzcyB3b3Jk' -e 'login.jwt' -e 'pat.jwt' "$t/wlog"; then fail "password か token が curl の引数に載った"; fi
+rm "$t/pat"
+if FAKE_LOGIN_FAIL=1 w > /dev/null 2> "$t/err"; then fail "login に落ちても 0"; fi
+grep -q 'login できない' "$t/err" || fail "login に落ちた訳が出ない"
+if GLOSSARY_OM_WRITER_PASSWORD_FILE="$t/nope" PATH="$here/ci/testdata/omw:$PATH" FAKE_CURL_LOG="$t/wlog" FAKE_STATE="$t/wstate" \
+  GLOSSARY_OM_WRITER_PAT_FILE="$t/pat" "$here/bin/om-mcp-write-headers" > /dev/null 2> "$t/err"; then fail "password の file が無くても 0"; fi
+grep -qF "読めない: $t/nope（" "$t/err" || fail "password の file が無い訳に path が出ない"
 
 echo "test: みな通った"

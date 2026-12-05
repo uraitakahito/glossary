@@ -26,7 +26,19 @@
 
 ## 用語を直す
 
-MCP では直さない（書く道具は止めてある）。直す時は今の道: 書く利用者 `glossary-writer` で REST の PATCH を打ち、Product Manager が画面で承認する（[立て方](run.md)の「書く利用者を無効にする・戻す」）。
+TPM 担当が `roster assign <Key> … --mcp openmetadata-write` で許した席にだけ、書く側の server `openmetadata-write` が渡る（`roster hello` に「書く MCP: openmetadata-write（TPM 担当が許した…）」の行が出る）。許されていない席は直さない（直す課題なら、TPM 担当に許しを頼む）。
+
+- token: `bin/om-mcp-write-headers` が、つなぐ時に書く利用者 `glossary-writer` の password の file で login し、期限 1 時間の PAT を作る（期限の 10 分前に作り直し、前の PAT は取り消す）。値は `~/.config/glossary/` の file にだけあり、席の Bash と Read からは roster が止める（設定の `protect`）。1 時間を過ぎて道具が 401 になったら、Claude Code の `/mcp` でつなぎ直す。
+- 守り: 役 `GlossaryWriter` は、項を作る・説明と表示名を直すだけ（用語集を作る・reviewer や状態を替える・消す、はできない）。書いた項は、用語集の reviewer（`pm`）の承認に回る。
+
+手順（3 手）:
+
+1. 今を読む: `mcp__openmetadata__get_entity_details`（`entityType: "glossaryTerm"`・`fqn`）。
+2. 直す: `mcp__openmetadata-write__patch_entity`（`entityType: "glossaryTerm"`・`fqn`・`patch: "[{\"op\":\"replace\",\"path\":\"/description\",\"value\":\"…\"}]"`）。新しい項は `mcp__openmetadata-write__create_entity`（`entityType: "glossaryTerm"`・`attributes: {"glossary": {"type": "glossary", "fullyQualifiedName": "castlist"}}`）。
+3. 承認に回ったのを見る: 1〜2 分後に、手順 1 と同じ道具で `entityStatus` が `In Review` になったのを見てから、「承認に回した」と報告する。2 分待っても `Approved` のままなら、TPM 担当に知らせる（承認を飛ばしたおそれ）。
+
+- 説明は承認の前にすぐ替わる（版の履歴に残る）。docs への書き出し（`bin/export`）は Approved の項しか断片にしないので、承認まで docs は前の文のまま。
+- **間違えて書いた時**: 前の文（`terms/<用語集>.json` の `description`、か REST の `GET /api/v1/glossaryTerms/<id>/versions/<版>`）で、もう 1 度 `patch_entity` する。その直しも承認に回るので、Product Manager は戻した方を承認する。要らない項を作った時は、書く利用者では消せないので、TPM 担当に伝える（DevOps Engineer 担当が消す）。
 
 ## つながらない時
 
@@ -39,5 +51,7 @@ MCP では直さない（書く道具は止めてある）。直す時は今の�
 | `… が 401 を返しました` | token が違う・取り消された。bot `glossary-reader` の token を作り直して file に置く | DevOps Engineer 担当 |
 | `… に届きません`・`答えません` | OpenMetadata が止まっている（[立て方](run.md)の「8808 が応えない時」） | DevOps Engineer 担当（TPM に相談） |
 | `headersHelper の file がありません` | この repo の clone が ai の config の `folders` の場所に無い | Product Manager |
+| `om-mcp-write-headers: 書く利用者で login できない` | 書く利用者が無効にされているか、password が違う | DevOps Engineer 担当 |
+| `om-mcp-write-headers: PAT を作れない` | 書く利用者の役か OpenMetadata の設定 | DevOps Engineer 担当 |
 
 担当は自分では直さず、TPM 担当に伝える。直ったら、席を起こし直す（動いている席は Claude Code の `/mcp` でつなぎ直せる）。MCP が使えない間も、席のほかの道具は動く。用語は curl と jq で REST を読める。

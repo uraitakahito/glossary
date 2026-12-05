@@ -1,0 +1,32 @@
+#!/bin/sh
+# om-mcp-write-headers の試験の偽の curl。引数を $FAKE_CURL_LOG に 1 行ずつ書き（-d @ の file の中身は書かない）、URL で答える。
+# login は $FAKE_LOGIN_FAIL があれば 401。PAT は呼ぶたびに番号を増やす（$FAKE_STATE の file）。取り消した id は $FAKE_STATE.revoked に書く。
+set -eu
+out=
+url=
+data=
+for a in "$@"; do
+  printf '%s\n' "$a" >> "$FAKE_CURL_LOG"
+done
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift ;;
+    -d) data=${2#@}; shift ;;
+    -K | -H | -X) shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+case $url in
+  */api/v1/users/login)
+    if [ -n "${FAKE_LOGIN_FAIL:-}" ]; then body='{"code":401,"message":"bad"}'; else body='{"accessToken":"login.jwt.x"}'; fi ;;
+  */api/v1/users/security/token)
+    n=$(($(cat "$FAKE_STATE" 2> /dev/null || echo 0) + 1))
+    echo "$n" > "$FAKE_STATE"
+    body=$(printf '{"JWTToken":"pat.jwt.%s","expiryDate":%s,"token":"id-%s"}' "$n" "$(($(date +%s) * 1000 + 3600000))" "$n") ;;
+  */api/v1/users/security/token/revoke)
+    jq -r '.tokenIds[]' "$data" >> "$FAKE_STATE.revoked"
+    body='{}' ;;
+  *) echo "curl: (22) The requested URL returned error: 404" >&2; exit 22 ;;
+esac
+printf '%s' "$body" > "$out"

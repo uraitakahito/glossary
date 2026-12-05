@@ -1,0 +1,64 @@
+#!/bin/sh
+# Claude Code の MCP の headersHelper（書く側）: 書く利用者 glossary-writer の Personal Access Token（PAT。期限 1 時間）で header の JSON を出す（docs/src/mcp.md）。
+# roster が、TPM 担当が roster assign --mcp openmetadata-write で許した席にだけ渡す（.claude/roles/config.jsonc の mcp.openmetadata-write）。
+#
+# 手元の PAT の file が無いか、期限まで 10 分を切っていれば、password の file で login して PAT を作り直し、前の PAT は取り消す。
+# 値（password・login の token・PAT）は file と、curl に -K・-d @ で渡す一時の file にだけ置き、引数・stderr・log に出さない。stdout にだけ header を出す。
+#
+# 読む・書く file（repo の外。mode 600。roster の protect で席の Bash・Read からは止める）:
+#   GLOSSARY_OM_WRITER_PASSWORD_FILE  既定 ~/.config/glossary/openmetadata-writer-password（書く利用者の password。期限なし）
+#   GLOSSARY_OM_WRITER_PAT_FILE       既定 ~/.config/glossary/openmetadata-writer-pat（PAT と期限と id の JSON。この script が書く）
+#   GLOSSARY_OM_URL                   既定 http://127.0.0.1:8808
+#   GLOSSARY_OM_WRITER_EMAIL          既定 glossary-writer@open-metadata.org
+set -eu
+
+om=${GLOSSARY_OM_URL:-http://127.0.0.1:8808}
+pw_file=${GLOSSARY_OM_WRITER_PASSWORD_FILE:-$HOME/.config/glossary/openmetadata-writer-password}
+pat_file=${GLOSSARY_OM_WRITER_PAT_FILE:-$HOME/.config/glossary/openmetadata-writer-pat}
+email=${GLOSSARY_OM_WRITER_EMAIL:-glossary-writer@open-metadata.org}
+jwt_re='^[A-Za-z0-9._-]+$'
+
+die() { echo "om-mcp-write-headers: $1（docs/src/mcp.md）" >&2; exit 1; }
+header() { printf '{"Authorization": "Bearer %s"}' "$1"; }
+
+now_ms=$(($(date +%s) * 1000))
+if [ -r "$pat_file" ]; then
+  token=$(jq -r '.token // empty' "$pat_file" 2> /dev/null || true)
+  expiry=$(jq -r '.expiry // 0' "$pat_file" 2> /dev/null || echo 0)
+  if printf '%s' "$token" | grep -Eq "$jwt_re" && [ "$expiry" -gt $((now_ms + 600000)) ] 2> /dev/null; then
+    header "$token"
+    exit 0
+  fi
+fi
+
+[ -r "$pw_file" ] || die "書く利用者の password の file が読めない: ${pw_file}"
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' INT TERM
+
+# login（password は改行を落として base64。値は -d @ の file で渡す）
+pw=$(tr -d '\n' < "$pw_file" | base64 | tr -d '\n')
+printf '{"email":"%s","password":"%s"}' "$email" "$pw" > "$work/login.json"
+curl -s -X POST -H 'Content-Type: application/json' -d @"$work/login.json" -o "$work/login.out" "$om/api/v1/users/login" || die "OpenMetadata（${om}）に届かない"
+jwt=$(jq -r '.accessToken // empty' "$work/login.out" 2> /dev/null || true)
+printf '%s' "$jwt" | grep -Eq "$jwt_re" || die "書く利用者で login できない（$(jq -r '.code // "?"' "$work/login.out" 2> /dev/null || echo '?')。無効にされているか、password が違う）"
+{ printf 'header = "Authorization: Bearer '; printf '%s' "$jwt"; printf '"\n'; } > "$work/auth.cfg"
+
+# PAT を作る（期限 1 時間）
+printf '{"tokenName":"glossary-mcp-write","JWTTokenExpiry":"OneHour"}' > "$work/pat.req"
+curl -s -X PUT -K "$work/auth.cfg" -H 'Content-Type: application/json' -d @"$work/pat.req" -o "$work/pat.out" "$om/api/v1/users/security/token" || die "OpenMetadata（${om}）に届かない"
+new_token=$(jq -r '.JWTToken // empty' "$work/pat.out" 2> /dev/null || true)
+printf '%s' "$new_token" | grep -Eq "$jwt_re" || die "PAT を作れない（$(jq -r '.code // "?"' "$work/pat.out" 2> /dev/null || echo '?')）"
+
+# 前の PAT を取り消す（溜めない）。取り消せなくても、新しい PAT は使う。
+old_id=$(jq -r '.id // empty' "$pat_file" 2> /dev/null || true)
+if [ -n "$old_id" ]; then
+  printf '{"tokenIds":["%s"]}' "$old_id" > "$work/revoke.json"
+  curl -s -X PUT -K "$work/auth.cfg" -H 'Content-Type: application/json' -d @"$work/revoke.json" -o /dev/null "$om/api/v1/users/security/token/revoke" || true
+fi
+
+jq '{token: .JWTToken, expiry: .expiryDate, id: .token}' "$work/pat.out" > "$work/pat.json"
+mv "$work/pat.json" "$pat_file"
+chmod 600 "$pat_file"
+header "$new_token"
