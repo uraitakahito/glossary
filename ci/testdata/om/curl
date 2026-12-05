@@ -1,0 +1,24 @@
+#!/bin/sh
+# 試験の偽の curl。引数を $FAKE_CURL_LOG に 1 行ずつ書き、URL で答えを返す。-K の file は読まない（token の字は引数に来ないはず）。
+set -eu
+out=
+url=
+for a in "$@"; do
+  printf '%s\n' "$a" >> "$FAKE_CURL_LOG"
+done
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift ;;
+    -K) shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+here=$(dirname "$0")
+case $url in
+  */api/v1/glossaries/name/castlist) body="$here/glossary.json" ;;
+  */api/v1/glossaryTerms\?glossary=G1\&limit=100\&fields=synonyms,parent) body="$here/page1.json" ;;
+  */api/v1/glossaryTerms\?glossary=G1\&limit=100\&fields=synonyms,parent\&after=a%2Bb%2F%3D) body="$here/page2.json" ;;
+  *) echo "curl: (22) The requested URL returned error: 404" >&2; exit 22 ;;
+esac
+cat "$body" > "$out"

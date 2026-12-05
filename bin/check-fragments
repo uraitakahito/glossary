@@ -2,15 +2,17 @@
 # 用語の断片が、書き出した物のままかを見る（手で直していないか）。
 #
 # 使い方:
-#   bin/check-fragments <断片の folder>                 断片ごとに、頭の行の sha256 と中身が合うか
+#   bin/check-fragments <断片の folder>                 断片ごとに、頭の行の sha256 と中身が合うか・file の名が頭の行の項と合うか
 #   bin/check-fragments <断片の folder> <dist の folder>  加えて、断片が dist の同じ項の物と同じか
 #                                                       （引いた側の CI が、glossary の版の dist と比べる）
-# 断片の file の名は <用語集>.<name>.md（引いた側）か <name>.md（dist の中）。どちらも頭の行の FQN で dist の物を引く。
-# 合わない物があれば並べて 1 で終わる。
+# 断片の file の名は <用語集>.<name>.md（引いた側）か <name>.md（dist の中）。頭の行の FQN（<用語集>.<name>）と合わなければ誤り。
+# 合わない物があれば並べて 1 で終わる。folder が無い時も 1。
 set -eu
 
 dir=${1:?断片の folder を書く}
 dist=${2:-}
+[ -d "$dir" ] || { echo "check-fragments: folder が無い: $dir" >&2; exit 1; }
+fqn_re='^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$'
 status=0
 found=0
 for f in "$dir"/*.md; do
@@ -22,6 +24,18 @@ for f in "$dir"/*.md; do
   esac
   found=$((found + 1))
   fqn=$(printf '%s' "$head" | sed -E 's/^<!-- glossary: ([^ ]+) .*/\1/')
+  if ! printf '%s' "$fqn" | grep -Eq "$fqn_re"; then
+    echo "check-fragments: $f: 頭の行の項の名が合わない: $fqn" >&2
+    status=1
+    continue
+  fi
+  g=${fqn%%.*}
+  name=${fqn#*.}
+  b=$(basename "$f" .md)
+  if [ "$b" != "$fqn" ] && [ "$b" != "$name" ]; then
+    echo "check-fragments: $f: file の名が頭の行の項（$fqn）と違う" >&2
+    status=1
+  fi
   want=$(printf '%s' "$head" | sed -E 's/.* sha256:([0-9a-f]{12}).*/\1/')
   got=$(tail -n +2 "$f" | shasum -a 256 | cut -c1-12)
   if [ "$want" != "$got" ]; then
@@ -29,8 +43,6 @@ for f in "$dir"/*.md; do
     status=1
   fi
   if [ -n "$dist" ]; then
-    g=${fqn%%.*}
-    name=${fqn#*.}
     src="$dist/$g/$name.md"
     if [ ! -e "$src" ]; then
       echo "check-fragments: $f: glossary の dist に $g/$name.md が無い" >&2

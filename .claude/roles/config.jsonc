@@ -5,7 +5,7 @@
     "checks": [
       {
         "name": "shellcheck",
-        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "ci/test.sh"],
+        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "ci/test.sh", "ci/testdata/om/curl"],
       },
       {
         "name": "test",

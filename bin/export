@@ -7,11 +7,16 @@
 #   bin/export --from <dir>  OpenMetadata を読まず、<dir>/<用語集>.json（API の答えの data の形）から作る（試験用）
 #
 # 書き出す用語集は glossaries.txt に 1 行ずつ（# で始まる行と空の行は読み飛ばす）。
-# 読む先と token（repo の外。値は表に出さない）:
+# 読む先と token（repo の外。値は表にも、process の引数にも出さない）:
 #   GLOSSARY_OM_URL     既定 http://127.0.0.1:8808
 #   GLOSSARY_OM_TOKEN_FILE  既定 ~/.config/glossary/openmetadata-reader-token（読むだけの bot）
 #   GLOSSARY_ROOT       書く先の repo の root（既定はこの script の repo。試験用）
-# 承認済み（Approved）でない項は断片を書かない（前に書いた断片はそのまま残す）。写しにはみな書く。
+#
+# 決まり:
+# - 写しには、用語集の項をみな書く（承認待ちの項も）。断片を書くのは Approved の項だけ。
+#   承認待ちの項の断片は、前に書いた物をそのまま残す。写しに無い項（消した・名を替えた）の断片は消す。
+# - 項の name は、docs の見出しの id にもなるので ^[a-z0-9][a-z0-9-]*$ だけを受ける。親を持つ項（子の項）は受けない。
+#   合わない項があれば、何も書かずに 1 で終わる。
 set -eu
 
 root=${GLOSSARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -30,7 +35,22 @@ om=${GLOSSARY_OM_URL:-http://127.0.0.1:8808}
 token_file=${GLOSSARY_OM_TOKEN_FILE:-$HOME/.config/glossary/openmetadata-reader-token}
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT INT TERM
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' INT TERM
+
+name_re='^[a-z0-9][a-z0-9-]*$'
+
+# token を、curl の設定の file（mode 600）にだけ書く。curl へは -K で渡すので、引数に載らない。
+make_auth() {
+  [ -r "$token_file" ] || { echo "export: token の file が読めない: $token_file" >&2; exit 1; }
+  umask 077
+  { printf 'header = "Authorization: Bearer '; tr -d '\n' < "$token_file"; printf '"\n'; } > "$work/curl.cfg"
+}
+
+# OpenMetadata の <path> を読み、<out> に書く。落ちたら止まる。
+om_get() {
+  curl -fsS -K "$work/curl.cfg" -o "$2" "$om$1" || { echo "export: OpenMetadata の $1 を読めない" >&2; exit 1; }
+}
 
 # 用語集 1 つの項を、API の答えの data の形（配列）で $work/raw/<用語集>.json に置く。
 fetch() {
@@ -40,68 +60,102 @@ fetch() {
     cp "$from/$g.json" "$work/raw/$g.json"
     return
   fi
-  [ -r "$token_file" ] || { echo "export: token の file が読めない: $token_file" >&2; exit 1; }
-  auth="Authorization: Bearer $(tr -d '\n' < "$token_file")"
-  id=$(curl -fsS -H "$auth" "$om/api/v1/glossaries/name/$g" | jq -r .id)
+  om_get "/api/v1/glossaries/name/$g" "$work/glossary.json"
+  id=$(jq -r '.id // empty' "$work/glossary.json")
+  case $id in
+    '' | null) echo "export: 用語集 $g の id が引けない" >&2; exit 1 ;;
+  esac
   printf '[]' > "$work/raw/$g.json"
   after=
   while :; do
-    url="$om/api/v1/glossaryTerms?glossary=$id&limit=100&fields=synonyms"
-    [ -n "$after" ] && url="$url&after=$after"
-    curl -fsS -H "$auth" "$url" > "$work/page.json"
+    path="/api/v1/glossaryTerms?glossary=$id&limit=100&fields=synonyms,parent"
+    [ -n "$after" ] && path="$path&after=$after"
+    om_get "$path" "$work/page.json"
     jq -s '.[0] + .[1].data' "$work/raw/$g.json" "$work/page.json" > "$work/acc.json"
     mv "$work/acc.json" "$work/raw/$g.json"
-    after=$(jq -r '.paging.after // empty' "$work/page.json")
+    after=$(jq -r '.paging.after // empty | @uri' "$work/page.json")
     [ -n "$after" ] || break
   done
-  unset auth
+}
+
+# 項の name と親を確かめる。合わない項を並べて 1 で終わる。
+check_terms() {
+  g=$1
+  bad=$(jq -r --arg g "$g" --arg re "$name_re" '
+    .[] | select(
+      ((.name | type) != "string") or ((.name | test($re)) | not)
+      or (.parent != null)
+      or ((.fullyQualifiedName // ($g + "." + .name)) != ($g + "." + .name))
+    ) | "  " + ((.fullyQualifiedName // .name) | tostring)' "$work/raw/$g.json")
+  if [ -n "$bad" ]; then
+    echo "export: 用語集 $g に、受けない項がある（name は ^[a-z0-9][a-z0-9-]*\$・子の項は受けない）:" >&2
+    printf '%s\n' "$bad" >&2
+    exit 1
+  fi
 }
 
 # $work/out に、repo と同じ形の terms/ と dist/ を作る。
 build() {
   g=$1
-  raw=$work/raw/$g.json
   mkdir -p "$work/out/terms" "$work/out/dist/$g"
   jq --arg g "$g" '
     [ .[] | {
         fullyQualifiedName: ($g + "." + .name),
-        name, displayName,
+        name,
+        displayName: (.displayName // .name),
         status: (.entityStatus // .status),
-        version,
+        version: (.version | tostring),
         synonyms: ((.synonyms // []) | sort),
-        description
-      } ] | sort_by(.name)' "$raw" > "$work/out/terms/$g.json"
+        description: (.description // "")
+      } ] | sort_by(.name)' "$work/raw/$g.json" > "$work/out/terms/$g.json"
   n=$(jq length "$work/out/terms/$g.json")
   i=0
   while [ "$i" -lt "$n" ]; do
-    term=$(jq -c ".[$i]" "$work/out/terms/$g.json")
+    jq ".[$i]" "$work/out/terms/$g.json" > "$work/term.json"
     i=$((i + 1))
-    [ "$(printf '%s' "$term" | jq -r .status)" = Approved ] || continue
-    name=$(printf '%s' "$term" | jq -r .name)
-    body=$work/body.md
-    printf '%s' "$term" | jq -r '
+    [ "$(jq -r .status "$work/term.json")" = Approved ] || continue
+    name=$(jq -r .name "$work/term.json")
+    jq -r '
       "## " + .displayName + " {#" + .name + "}\n\n" + .description
-      + (if (.synonyms | length) > 0 then "\n\n別名: " + (.synonyms | join("・")) else "" end)' > "$body"
-    sum=$(shasum -a 256 < "$body" | cut -c1-12)
+      + (if (.synonyms | length) > 0 then "\n\n別名: " + (.synonyms | join("・")) else "" end)' "$work/term.json" > "$work/body.md"
+    sum=$(shasum -a 256 < "$work/body.md" | cut -c1-12)
     {
       printf '<!-- glossary: %s 版 %s sha256:%s（書き出した物。直すのは OpenMetadata で） -->\n' \
-        "$(printf '%s' "$term" | jq -r .fullyQualifiedName)" "$(printf '%s' "$term" | jq -r .version)" "$sum"
-      cat "$body"
+        "$(jq -r .fullyQualifiedName "$work/term.json")" "$(jq -r .version "$work/term.json")" "$sum"
+      cat "$work/body.md"
     } > "$work/out/dist/$g/$name.md"
   done
 }
 
+# repo の dist/<g>/ の断片のうち、写しに無い項（消した・名を替えた）の物を並べる。
+stale() {
+  g=$1
+  for f in "$root/dist/$g"/*.md; do
+    [ -e "$f" ] || continue
+    b=$(basename "$f" .md)
+    jq -e --arg b "$b" 'any(.[]; .name == $b)' "$work/out/terms/$g.json" > /dev/null || printf '%s\n' "$f"
+  done
+}
+
+[ -z "$from" ] && make_auth
 status=0
 grep -v -e '^#' -e '^[[:space:]]*$' "$root/glossaries.txt" > "$work/list"
 while read -r g; do
+  printf '%s' "$g" | grep -Eq "$name_re" || { echo "export: glossaries.txt の名が合わない: $g" >&2; exit 1; }
   fetch "$g"
+  check_terms "$g"
   build "$g"
+  stale "$g" > "$work/stale"
   if [ "$mode" = check ]; then
     diff -u "$root/terms/$g.json" "$work/out/terms/$g.json" || status=1
     for f in "$work/out/dist/$g"/*.md; do
       [ -e "$f" ] || continue
       diff -u "$root/dist/$g/$(basename "$f")" "$f" || status=1
     done
+    while read -r f; do
+      echo "export --check: 写しに無い項の断片が残っている: $f" >&2
+      status=1
+    done < "$work/stale"
   else
     mkdir -p "$root/terms" "$root/dist/$g"
     cp "$work/out/terms/$g.json" "$root/terms/$g.json"
@@ -109,7 +163,11 @@ while read -r g; do
       [ -e "$f" ] || continue
       cp "$f" "$root/dist/$g/"
     done
-    echo "export: ${g}（項 $(jq length "$root/terms/$g.json")・断片 $(find "$work/out/dist/$g" -name '*.md' | wc -l | tr -d ' ')）"
+    while read -r f; do
+      rm "$f"
+      echo "export: 写しに無い項の断片を消した: $f"
+    done < "$work/stale"
+    echo "export: ${g}（項 $(jq length "$root/terms/$g.json")・断片 $(find "$root/dist/$g" -name '*.md' | wc -l | tr -d ' ')）"
   fi
 done < "$work/list"
 [ "$mode" = check ] && [ "$status" -eq 0 ] && echo "export --check: 差なし"

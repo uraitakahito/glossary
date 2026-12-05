@@ -27,21 +27,26 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: 一覧の版と folder を読む
         id: list
         env:
           LIST: ${{ inputs.list }}
         run: |
-          version=$(jq -r .version "$LIST")
-          case $version in v[0-9]*) ;; *) echo "::error::一覧の version は v<数> の tag を書く: $version"; exit 1 ;; esac
+          version=$(jq -er '.version | select(type == "string" and test("^v[0-9]+$"))' "$LIST") \
+            || { echo "::error::一覧の version は v<数> の tag を書く"; exit 1; }
+          dir=$(jq -er '.dir | select(type == "string" and test("^[A-Za-z0-9._/-]+$") and (test("(^|/)\\.\\.(/|$)") | not))' "$LIST") \
+            || { echo "::error::一覧の dir は repo の中の folder を書く（.. を含まない）"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "dir=$(jq -r .dir "$LIST")" >> "$GITHUB_OUTPUT"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: uraitakahito/glossary
           ref: ${{ steps.list.outputs.version }}
           path: .glossary
           fetch-depth: 0
+          persist-credentials: false
       - name: 断片が版の dist と同じか
         env:
           DIR: ${{ steps.list.outputs.dir }}
@@ -52,9 +57,13 @@ jobs:
           DIR: ${{ steps.list.outputs.dir }}
         run: |
           status=0
-          for fqn in $(jq -r '.terms[]' "$LIST"); do
+          jq -er '.terms | if type == "array" then .[] else error("terms は並び") end' "$LIST" > "$RUNNER_TEMP/terms"
+          while read -r fqn; do
+            if ! printf '%s' "$fqn" | grep -Eq '^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$'; then
+              echo "::error::一覧の項の名が合わない: $fqn"; status=1; continue
+            fi
             [ -e "$DIR/$fqn.md" ] || { echo "::error::$fqn が引いてない（glossary の bin/pull を打つ）"; status=1; }
-          done
+          done < "$RUNNER_TEMP/terms"
           exit "$status"
       - name: 新しい版があれば知らせる
         env:

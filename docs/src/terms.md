@@ -20,7 +20,9 @@ OpenMetadata（承認済みの項）
 2. 差を見て PR を出す。写し `terms/<用語集>.json` の差が、OpenMetadata で変わった物。
 3. merge したら、版の tag を打つ（[release を出す](release.md)）。
 
-- 断片を書くのは状態が Approved の項だけ。In Review・Draft の項は写しにだけ入り、断片は前の版のまま残る。
+- 断片を書くのは状態が Approved の項だけ。In Review・Draft の項は写しにだけ入り、断片は前の版のまま残る。写しに無い項（OpenMetadata で消した・名を替えた）の断片は消す（`--check` は残っていれば差にする）。
+- 項の name は `^[a-z0-9][a-z0-9-]*$`（docs の見出しの id と同じ字）だけを受け、親を持つ項（子の項）も受けない。合わない項があれば、何も書かずに 1 で終わる。
+- token は curl の設定の file（mode 600）にだけ書いて `-K` で渡す（process の引数に載せない）。
 - 断片の頭の行に、項の FQN・OpenMetadata の版・中身の写し（SHA-256 の頭 12 字）を書く。**断片を手で直さない**（直すのは OpenMetadata で）。CI（`test.yml`）と使う側の検査が、頭の行と中身が合わない断片を見つける。
 - `bin/export --check` は、書かずに OpenMetadata と repo の差を見る（差があれば 1）。GitHub の CI は手元の OpenMetadata を読めないので、手元で打つ。
 - 写しは OpenMetadata の JSON の一覧から作る（OpenMetadata の CSV の書き出しの道 `…/export` は、2.1.1 の手元の構えで答えが返らなかった）。
