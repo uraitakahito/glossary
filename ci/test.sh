@@ -14,7 +14,7 @@ GLOSSARY_ROOT="$t/repo" "$here/bin/export" --from "$here/ci/testdata/raw" > /dev
 [ "$(jq -r '[.[].name]|join(",")' "$t/repo/terms/castlist.json")" = "term-a,turn-b" ] || fail "写しの並び"
 [ "$(jq -r '.[0].synonyms|join(",")' "$t/repo/terms/castlist.json")" = "a-alias,b-alias" ] || fail "同義語の並び"
 [ -e "$t/repo/dist/castlist/term-a.md" ] || fail "承認済みの断片が無い"
-[ "$(stat -f %Lp "$t/repo/dist/castlist/term-a.md" 2>/dev/null || stat -c %a "$t/repo/dist/castlist/term-a.md")" != 600 ] || fail "断片が 600 になった（umask が漏れた）"
+[ -z "$(find "$t/repo/dist/castlist/term-a.md" -perm 600)" ] || fail "断片が 600 になった（umask が漏れた）"
 [ ! -e "$t/repo/dist/castlist/turn-b.md" ] || fail "In Review の断片を書いた"
 head -n 1 "$t/repo/dist/castlist/term-a.md" | grep -q '^<!-- glossary: castlist.term-a 版 0.3 sha256:[0-9a-f]\{12\}' || fail "頭の行"
 sed -n 2p "$t/repo/dist/castlist/term-a.md" | grep -qx '## 語 A {#term-a}' || fail "見出し"
