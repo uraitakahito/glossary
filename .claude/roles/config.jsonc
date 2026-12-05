@@ -4,6 +4,14 @@
   "push": {
     "checks": [
       {
+        "name": "shellcheck",
+        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "ci/test.sh", "ci/testdata/om/curl"],
+      },
+      {
+        "name": "test",
+        "run": ["ci/test.sh"],
+      },
+      {
         "name": "docs-build",
         "run": ["mdbook", "build", "docs"],
       },

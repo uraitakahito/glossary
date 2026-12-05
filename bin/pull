@@ -1,0 +1,46 @@
+#!/bin/sh
+# 用語の断片を、glossary の版（tag）から引いて、使う側の repo に写す。使う側の repo の root で打つ。
+#
+# 使い方:
+#   <glossary の clone>/bin/pull [<一覧の file>]   既定の一覧は docs/glossary.json
+#
+# 一覧の形（JSON）:
+#   {"version": "v1", "dir": "docs/src/glossary", "terms": ["castlist.api-request", "castlist.input-tokens"]}
+# version は v<数>、dir は repo の中の folder（.. を含まない）、terms は <用語集>.<name> の並び。
+# 項ごとに <dir>/<用語集>.<name>.md を書く。一覧に無くなった項の断片（頭の行が glossary の物）は消す。
+# 引く先は GLOSSARY_RAW_BASE（既定 https://raw.githubusercontent.com/uraitakahito/glossary）。
+set -eu
+
+list=${1:-docs/glossary.json}
+base=${GLOSSARY_RAW_BASE:-https://raw.githubusercontent.com/uraitakahito/glossary}
+version=$(jq -er '.version | select(type == "string" and test("^v[0-9]+$"))' "$list") \
+  || { echo "pull: version は v<数> の tag を書く" >&2; exit 2; }
+dir=$(jq -er '.dir | select(type == "string" and test("^[A-Za-z0-9._/-]+$") and (startswith("/") | not) and (test("(^|/)\\.\\.(/|$)") | not))' "$list") \
+  || { echo "pull: dir は repo の中の folder を書く（.. を含まない）" >&2; exit 2; }
+mkdir -p "$dir"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' INT TERM
+jq -er '.terms | if type == "array" then .[] else error("terms は並び") end' "$list" > "$work/terms" \
+  || { echo "pull: terms は <用語集>.<name> の並びを書く" >&2; exit 2; }
+fqn_re='^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$'
+while read -r fqn; do
+  printf '%s' "$fqn" | grep -Eq "$fqn_re" || { echo "pull: 項の名が合わない: $fqn" >&2; exit 2; }
+done < "$work/terms"
+
+while read -r fqn; do
+  g=${fqn%%.*}
+  name=${fqn#*.}
+  out="$dir/$g.$name.md"
+  curl -fsS "$base/$version/dist/$g/$name.md" > "$work/frag" || { echo "pull: $fqn を $version から引けない" >&2; exit 1; }
+  mv "$work/frag" "$out"
+  echo "pull: ${out}（${version}）"
+done < "$work/terms"
+
+for f in "$dir"/*.md; do
+  [ -e "$f" ] || continue
+  head -n 1 "$f" | grep -q '^<!-- glossary: ' || continue
+  b=$(basename "$f" .md)
+  grep -Fqx "$b" "$work/terms" || { rm "$f"; echo "pull: 一覧に無いので消した: $f"; }
+done

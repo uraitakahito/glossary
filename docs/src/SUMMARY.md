@@ -5,3 +5,8 @@
 # 使う
 
 - [OpenMetadata を立てる](run.md)
+- [用語を書き出す・引く](terms.md)
+
+# 作る
+
+- [release を出す](release.md)
