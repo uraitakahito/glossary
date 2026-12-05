@@ -17,7 +17,8 @@
 | `openmetadata-migrate.box` | `docker.io/openmetadata/server:2.1.1` の `openmetadata-ops.sh migrate` | DB の表を合わせる。起こすたびに 1 度流れて終わる | 1.5 GiB・2 |
 | `openmetadata.box` | `docker.io/openmetadata/server:2.1.1`（heap 1 GB） | 画面と API。`127.0.0.1:8808` → 中の `8585` | 2 GiB・2 |
 
-- network は `openmetadata`。外（127.0.0.1）に出すのは server の口だけ。DB と検索 engine は出さない。同じ network の container は、名（`openmetadata-db.box` など）で引ける。
+- network は Apple の `container` の既定の `default`（ほかのサービスの container と同じ）。外（127.0.0.1）に出すのは server の口だけ。DB と検索 engine は `-p` で出さないので、host と LAN には出ない（default にいるほかの container からは届く）。名（`openmetadata-db.box` など）は default の DNS（`192.168.64.1`。domain `box`）で引ける。
+- 初めは自前の network `openmetadata` に置いたが、2026-12-05 14:55 JST ごろ、その host の側の bridge（`192.168.68.1`）が消え、server が DB の名を引けなくなった（台帳 #993。消えた訳は分からない）。default の container は無事だったので、同じ日に default へ移した。
 - Airflow（ingestion）は外す: `PIPELINE_SERVICE_CLIENT_ENABLED=false`。用語集と承認の Task は、Airflow 無しで動く（下の「門」）。server の log に `PipelineServiceClient is required for DefaultLogStorage` の ERROR が出るが、ingestion を使わないので害は無い。
 - Apple の `container` に compose は無いので、公式の `docker/docker-compose-quickstart/docker-compose.yml`（tag `2.1.1-release`）を、container ごとの `container run` に書き直した。
 - OpenMetadata の image は Docker Hub（`docker.io/openmetadata/...`）から取る。公式の compose の `docker.getcollate.io/...` は、Apple の `container` が「別の domain の認可 server」として断る（`refusing insecure credential exchange`）。
@@ -36,7 +37,7 @@
 | `openmetadata-writer-password` | 書く利用者 `glossary-writer` の password | 用語を移す・足す時だけ |
 | `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | 断片の書き出し |
 
-server が DB に入る利用者（`openmetadata_user`）の password は、image の既定のままにした（DB は network `openmetadata` の中だけで、host にも LAN にも出さないため）。替える時は `openmetadata.env` に `DB_USER_PASSWORD` を足し、DB の側の利用者の password も同じに替える。
+server が DB に入る利用者（`openmetadata_user`）の password は、image の既定のままにした（DB は `-p` で出さず、host にも LAN にも出ないため）。替える時は `openmetadata.env` に `DB_USER_PASSWORD` を足し、DB の側の利用者の password も同じに替える。
 
 鍵の作り方（初めの 1 度。`~/.config/glossary/jwt` で）:
 
@@ -57,18 +58,17 @@ guard の宣言に当たる命令は `roster infra run openmetadata -- <命令>`
 container image pull --platform linux/arm64 docker.io/openmetadata/db:2.1.1
 container image pull --platform linux/arm64 docker.elastic.co/elasticsearch/elasticsearch:9.3.0
 container image pull --platform linux/arm64 docker.io/openmetadata/server:2.1.1
-container network create openmetadata
 container volume create openmetadata-db-data-v1
 container volume create openmetadata-search-data-v1
 # elasticsearch は uid 1000 で動くので、volume の持ち主を替える（しないと failed to obtain node locks で落ちる）
 container run --rm -v openmetadata-search-data-v1:/d docker.io/library/alpine:3.20 chown 1000:0 /d
 
 # DB と検索 engine
-container run -d --name openmetadata-db.box --network openmetadata \
+container run -d --name openmetadata-db.box \
   -v openmetadata-db-data-v1:/var/lib/mysql \
   --env-file ~/.config/glossary/openmetadata-db.env \
   -m 1G -c 2 docker.io/openmetadata/db:2.1.1 --sort_buffer_size=10M
-container run -d --name openmetadata-search.box --network openmetadata \
+container run -d --name openmetadata-search.box \
   -v openmetadata-search-data-v1:/usr/share/elasticsearch/data \
   -m 2G -c 2 -e discovery.type=single-node -e "ES_JAVA_OPTS=-Xms1024m -Xmx1024m" -e xpack.security.enabled=false \
   docker.elastic.co/elasticsearch/elasticsearch:9.3.0
@@ -80,7 +80,7 @@ DB が `openmetadata_db` を開け、検索 engine の `_cluster/health` が gre
 container exec openmetadata-search.box curl -s localhost:9200/_cluster/health
 
 # migrate（流れて終わる。2 度目からは container delete openmetadata-migrate.box してから）
-container run --name openmetadata-migrate.box --network openmetadata -m 1536M -c 2 \
+container run --name openmetadata-migrate.box -m 1536M -c 2 \
   --env-file ~/.config/glossary/openmetadata.env \
   -v ~/.config/glossary/jwt:/etc/om-jwt:ro \
   -e DB_HOST=openmetadata-db.box -e ELASTICSEARCH_HOST=openmetadata-search.box \
@@ -90,7 +90,7 @@ container run --name openmetadata-migrate.box --network openmetadata -m 1536M -c
   docker.io/openmetadata/server:2.1.1 ./bootstrap/openmetadata-ops.sh migrate
 
 # server
-container run -d --name openmetadata.box --network openmetadata -p 127.0.0.1:8808:8585 -m 2G -c 2 \
+container run -d --name openmetadata.box -p 127.0.0.1:8808:8585 -m 2G -c 2 \
   --env-file ~/.config/glossary/openmetadata.env \
   -v ~/.config/glossary/jwt:/etc/om-jwt:ro \
   -e DB_HOST=openmetadata-db.box -e ELASTICSEARCH_HOST=openmetadata-search.box \
@@ -179,3 +179,12 @@ container start openmetadata.box       # DB と検索が答えてから
 ```
 
 host の機械を起こし直すと止まったままになる。`container system start` の後に上の `start` を打ち、「確かめる」をする。版を上げる時は、新しい image で migrate を流し直してから server を起こす。
+
+### 8808 が応えない時
+
+1. `container list` で 3 つが running かを見る。止まっていれば上の `start` の順で起こす。
+2. server の log に `UnknownHostException: openmetadata-db.box`（DB の名を引けない）が続くかを見る: `container logs openmetadata.box 2>&1 | grep -c UnknownHost`。
+3. 名引きを見る: `dig +short @192.168.64.1 openmetadata-db.box` が番地を返すか。host の側の bridge を見る: `ifconfig | grep 'inet 192.168.64.1'` が出るか。
+4. 番地が返らない・bridge が無い時は、3 つを止めて、DB・検索・server の順に起こし直す（上の `stop` と `start`）。DB を起こすと bridge と DNS が戻る（#993 では、これで戻った）。volume は消さない（承認の履歴は DB にだけある）。
+5. 起こし直したら「確かめる」をし、用語集の項の状態（Approved など）が残っているかを見る。
+6. default の bridge が消えた時は、ほかのサービス（callboard・castlist など）も止まる。その時は TPM 担当に相談する（ほかの container も起こし直しが要る）。

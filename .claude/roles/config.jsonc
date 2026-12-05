@@ -14,11 +14,10 @@
     // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer 担当だけが打てる）。
     // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/（段 C で足す）にもあるが、承認の Task と版の履歴は DB にだけある）。
     // container: openmetadata.box（server。127.0.0.1:8808 → 8585）・openmetadata-db.box（DB）・openmetadata-search.box（検索 engine）・
-    // openmetadata-migrate.box（起こすたびに 1 度流れて終わる migrate）。network は openmetadata。volume は openmetadata-db-data-v1・openmetadata-search-data-v1。
+    // openmetadata-migrate.box（起こすたびに 1 度流れて終わる migrate）。network は default（2026-12-05 に自前の network openmetadata から移した。#993）。volume は openmetadata-db-data-v1・openmetadata-search-data-v1。
     // 名は DevOps Engineer 担当が立てる時に替えてよい（替えたら、ここも同じ PR で直す）。
     // roster の guard の当て方は roster の docs-site の設定のページの「環境の手続き」（末尾の * は前方一致。
     // 名を宣言した container と volume を的にする命令は、ここに無い動詞でも止まる。読むだけの logs・inspect・stats・ls は通る）。
-    // guard は群の略をそろえないので、volume の略 v と同じく、network の略 n の形も並べる。
     "openmetadata": {
       "guard": "tpm",
       "match": [
@@ -46,12 +45,6 @@
         "container kill openmetadata-migrate.box",
         "container delete openmetadata-migrate.box",
         "container rm openmetadata-migrate.box",
-        "container network create openmetadata",
-        "container network delete openmetadata",
-        "container network rm openmetadata",
-        "container n create openmetadata",
-        "container n delete openmetadata",
-        "container n rm openmetadata",
         "container volume delete openmetadata-db-data*",
         "container volume rm openmetadata-db-data*",
         "-v openmetadata-db-data*",
