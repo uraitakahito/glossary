@@ -1,0 +1,68 @@
+// この repo（とその上の folder）で、roster で担当を起こしたときの設定。書いていない欄は既定のまま。
+{
+  // roster push が、push の前に流す確かめ（書き方は roster の docs-site の設定のページの「push の前の確かめ」）。
+  "push": {
+    "checks": [
+      {
+        "name": "docs-build",
+        "run": ["mdbook", "build", "docs"],
+      },
+    ],
+  },
+  "infra": {
+    // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動く担当と Product Manager が用語を読み書きするので、
+    // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer 担当だけが打てる）。
+    // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/（段 C で足す）にもあるが、承認の Task と版の履歴は DB にだけある）。
+    // container: openmetadata.box（server。127.0.0.1:8808 → 8585）・openmetadata-db.box（DB）・openmetadata-search.box（検索 engine）・
+    // openmetadata-migrate.box（起こすたびに 1 度流れて終わる migrate）。network は openmetadata。volume は openmetadata-db-data-v1・openmetadata-search-data-v1。
+    // 名は DevOps Engineer 担当が立てる時に替えてよい（替えたら、ここも同じ PR で直す）。
+    // roster の guard の当て方は roster の docs-site の設定のページの「環境の手続き」（末尾の * は前方一致。
+    // 名を宣言した container と volume を的にする命令は、ここに無い動詞でも止まる。読むだけの logs・inspect・stats・ls は通る）。
+    // guard は群の略をそろえないので、volume の略 v と同じく、network の略 n の形も並べる。
+    "openmetadata": {
+      "guard": "tpm",
+      "match": [
+        "--name openmetadata.box",
+        "container start openmetadata.box",
+        "container stop openmetadata.box",
+        "container kill openmetadata.box",
+        "container delete openmetadata.box",
+        "container rm openmetadata.box",
+        "--name openmetadata-db.box",
+        "container start openmetadata-db.box",
+        "container stop openmetadata-db.box",
+        "container kill openmetadata-db.box",
+        "container delete openmetadata-db.box",
+        "container rm openmetadata-db.box",
+        "--name openmetadata-search.box",
+        "container start openmetadata-search.box",
+        "container stop openmetadata-search.box",
+        "container kill openmetadata-search.box",
+        "container delete openmetadata-search.box",
+        "container rm openmetadata-search.box",
+        "--name openmetadata-migrate.box",
+        "container start openmetadata-migrate.box",
+        "container stop openmetadata-migrate.box",
+        "container kill openmetadata-migrate.box",
+        "container delete openmetadata-migrate.box",
+        "container rm openmetadata-migrate.box",
+        "container network create openmetadata",
+        "container network delete openmetadata",
+        "container network rm openmetadata",
+        "container n create openmetadata",
+        "container n delete openmetadata",
+        "container n rm openmetadata",
+        "container volume delete openmetadata-db-data*",
+        "container volume rm openmetadata-db-data*",
+        "-v openmetadata-db-data*",
+        "container v delete openmetadata-db-data*",
+        "container v rm openmetadata-db-data*",
+        "container volume delete openmetadata-search-data*",
+        "container volume rm openmetadata-search-data*",
+        "-v openmetadata-search-data*",
+        "container v delete openmetadata-search-data*",
+        "container v rm openmetadata-search-data*",
+      ],
+    },
+  },
+}
