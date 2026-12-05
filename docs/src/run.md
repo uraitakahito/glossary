@@ -124,7 +124,15 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 | `admin` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
 | `pm` | 利用者（Product Manager） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
 | `glossary-writer` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossary`・`glossaryTerm` に Create・EditAll・ViewAll） | 用語を移す・足す時だけ |
-| `glossary-reader` | bot | `DataConsumer` | 断片の書き出し。token は期限なし。書くと 403 |
+| `glossary-reader` | bot | `GlossaryReader`（自前の役。policy `GlossaryReaderPolicy`: `glossary`・`glossaryTerm` に ViewAll だけ） | 断片の書き出し・MCP。token は期限なし。読むと 200、書くと 403 |
+
+> [!WARNING]
+> **読む bot に `DataConsumer` も `DefaultBotRole` も付けない。**どちらも方針 `DataConsumerPolicy` を含み、その `DataConsumerPolicy-EditRule` が、どの資源（`All`）にも EditDescription・EditTags・EditGlossaryTerms・EditTier を許す。`DefaultBotRole` は bot を作ると既定で付く。初めは読む bot に `DataConsumer` と `DefaultBotRole` を付けていて、読む token で承認済みの項の説明を直せた（台帳 #1022。bot の直しは承認に回らないので、PM の承認を通らずに正本が替わりうる）。2026-12-05 に役を `GlossaryReader` だけにした。確かめは次の 3 つ:
+> - 権限: 読む bot の token で `GET /api/v1/permissions/glossaryTerm/name/castlist.api-request` を読み、許されるのが ViewAll・ViewBasic・ViewCustomFields だけ。
+> - 読む: 項の GET が 200。
+> - 書く: 同じ文での説明の PATCH・無い項への PATCH・項の POST が、みな 403。
+>
+> そのとき項の版の履歴（`/api/v1/glossaryTerms/<id>/versions` の `updatedBy`）も見た。直したのは `glossary-writer` と `pm` だけで、読む bot の直しは無かった。
 
 > [!IMPORTANT]
 > **bot が作った・直した項では、承認の workflow（`GlossaryTermApprovalWorkflow`）が起きない。**項は Draft のままで、reviewer に Task が届かない（server の log に `glossaryTerm-entityCreated` の合図が出ない）。だから書く側は bot でなく、bot でない利用者 `glossary-writer` にした（同じ役で作った項は In Review になる）。bot に書かせ直さない。
