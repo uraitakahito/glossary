@@ -15,7 +15,7 @@ list=${1:-docs/glossary.json}
 base=${GLOSSARY_RAW_BASE:-https://raw.githubusercontent.com/uraitakahito/glossary}
 version=$(jq -er '.version | select(type == "string" and test("^v[0-9]+$"))' "$list") \
   || { echo "pull: version は v<数> の tag を書く" >&2; exit 2; }
-dir=$(jq -er '.dir | select(type == "string" and test("^[A-Za-z0-9._/-]+$") and (test("(^|/)\\.\\.(/|$)") | not))' "$list") \
+dir=$(jq -er '.dir | select(type == "string" and test("^[A-Za-z0-9._/-]+$") and (startswith("/") | not) and (test("(^|/)\\.\\.(/|$)") | not))' "$list") \
   || { echo "pull: dir は repo の中の folder を書く（.. を含まない）" >&2; exit 2; }
 mkdir -p "$dir"
 

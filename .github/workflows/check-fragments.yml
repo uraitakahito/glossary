@@ -36,7 +36,7 @@ jobs:
         run: |
           version=$(jq -er '.version | select(type == "string" and test("^v[0-9]+$"))' "$LIST") \
             || { echo "::error::一覧の version は v<数> の tag を書く"; exit 1; }
-          dir=$(jq -er '.dir | select(type == "string" and test("^[A-Za-z0-9._/-]+$") and (test("(^|/)\\.\\.(/|$)") | not))' "$LIST") \
+          dir=$(jq -er '.dir | select(type == "string" and test("^[A-Za-z0-9._/-]+$") and (startswith("/") | not) and (test("(^|/)\\.\\.(/|$)") | not))' "$LIST") \
             || { echo "::error::一覧の dir は repo の中の folder を書く（.. を含まない）"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"

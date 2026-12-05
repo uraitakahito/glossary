@@ -16,7 +16,7 @@
 # - 写しには、用語集の項をみな書く（承認待ちの項も）。断片を書くのは Approved の項だけ。
 #   承認待ちの項の断片は、前に書いた物をそのまま残す。写しに無い項（消した・名を替えた）の断片は消す。
 # - 項の name は、docs の見出しの id にもなるので ^[a-z0-9][a-z0-9-]*$ だけを受ける。親を持つ項（子の項）は受けない。
-#   合わない項があれば、何も書かずに 1 で終わる。
+#   合わない項があれば、その用語集は何も書かずに 1 で終わる（用語集ごと。glossaries.txt の前の用語集は、もう書いてある）。
 set -eu
 
 root=${GLOSSARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -43,8 +43,7 @@ name_re='^[a-z0-9][a-z0-9-]*$'
 # token を、curl の設定の file（mode 600）にだけ書く。curl へは -K で渡すので、引数に載らない。
 make_auth() {
   [ -r "$token_file" ] || { echo "export: token の file が読めない: $token_file" >&2; exit 1; }
-  umask 077
-  { printf 'header = "Authorization: Bearer '; tr -d '\n' < "$token_file"; printf '"\n'; } > "$work/curl.cfg"
+  (umask 077; { printf 'header = "Authorization: Bearer '; tr -d '\n' < "$token_file"; printf '"\n'; } > "$work/curl.cfg")
 }
 
 # OpenMetadata の <path> を読み、<out> に書く。落ちたら止まる。
