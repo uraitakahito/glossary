@@ -32,7 +32,7 @@ TPM 担当が `roster assign <Key> … --mcp openmetadata-write` で許した席
 - **直すだけ**: 書く側でも `create_entity`（項を作る）は止めてある。項を作る時に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にした（2026-12-05。台帳 #1052）。新しい項が要る時は、TPM 担当に伝える（今の道: 書く利用者で REST、reviewers を書かずに作る）。
 
 - token: `bin/om-mcp-write-headers` が、つなぐ時に書く利用者 `glossary-writer` の password の file で login し、期限 1 時間の PAT を作る（期限の 10 分前に作り直し、前の PAT は取り消す）。値は `~/.config/glossary/` の file にだけあり、席の Bash と Read からは roster が止める（設定の `protect`）。1 時間を過ぎた時と、ほかの許した席が作り直した時に道具が 401 になる。その時は Claude Code の `/mcp` でつなぎ直す。
-- 守り: 役 `GlossaryWriter` は、項を作る・説明と表示名を直すだけ（用語集を作る・reviewer を替える・消す、はできない。状態は承認の workflow だけが替える）。直した項は、用語集の reviewer（`pm`）の承認に回る。
+- 守り: 書く口で使えるのは、説明と表示名を直す `patch_entity` だけ（`create_entity` は止めてある）。役 `GlossaryWriter` も、用語集を作る・reviewer を替える・消す、はできない（状態は承認の workflow だけが替える）。直した項は、用語集の reviewer（`pm`）の承認に回る。
 
 手順（3 手）:
 

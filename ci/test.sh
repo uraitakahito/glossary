@@ -123,6 +123,11 @@ jq '.expiry = (now * 1000 + 60000 | floor)' "$t/pat" > "$t/pat.tmp" && mv "$t/pa
 [ "$(w)" = '{"Authorization": "Bearer pat.jwt.2"}' ] || fail "期限の近い PAT を作り直さない"
 grep -qx 'id-1' "$t/wstate.revoked" || fail "前の PAT を取り消さない"
 if grep -q -e 'pass' -e 'cGFzcyB3b3Jk' -e 'login.jwt' -e 'pat.jwt' "$t/wlog"; then fail "password か token が curl の引数に載った"; fi
+# 1 分より古い錠（落ちた作り直しの残り）は消して作り直す
+jq '.expiry = (now * 1000 + 60000 | floor)' "$t/pat" > "$t/pat.tmp" && mv "$t/pat.tmp" "$t/pat"
+mkdir "$t/pat.lock" && touch -t 202001010000 "$t/pat.lock"
+[ "$(w)" = '{"Authorization": "Bearer pat.jwt.3"}' ] || fail "古い錠で作り直さない"
+[ ! -e "$t/pat.lock" ] || fail "錠が残った"
 rm "$t/pat"
 if FAKE_LOGIN_FAIL=1 w > /dev/null 2> "$t/err"; then fail "login に落ちても 0"; fi
 grep -q 'login できない' "$t/err" || fail "login に落ちた訳が出ない"

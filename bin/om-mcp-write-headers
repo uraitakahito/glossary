@@ -38,8 +38,10 @@ work=$(mktemp -d)
 lock="$pat_file.lock"
 n=0
 until mkdir "$lock" 2> /dev/null; do
+  # 1 分より古い錠は、落ちた作り直しの残り（席は guard で消せないので、ここで消す）。
+  if [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2> /dev/null)" ]; then rmdir "$lock" 2> /dev/null || true; continue; fi
   n=$((n + 1))
-  [ "$n" -lt 50 ] || die "PAT の file の錠が外れない: ${lock}（前の作り直しが落ちたなら、消してよい）"
+  [ "$n" -lt 50 ] || die "PAT の file の錠が外れない: ${lock}（1 分たっても外れなければ、DevOps Engineer 担当が消す）"
   sleep 0.2
 done
 trap 'rm -rf "$work"; rmdir "$lock" 2> /dev/null || true' EXIT
