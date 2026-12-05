@@ -2,6 +2,8 @@
 
 用語集の正本 OpenMetadata を、手元の Mac の container で立てる。**立てる・止める・版を上げるのは DevOps Engineer 担当**（環境 `openmetadata`。手続きは「TPM に相談」）。起こす前に、負荷（load 50 の線）を TPM 担当に相談する。
 
+立てる前に、ai の config の folders に `../glossary` が在るか（`roster start` に宣言の警告が出ないか）を見る。folders に無いうちは、この repo の環境の宣言を guard が読まず、止めない。
+
 この頁は、立てる前の見立て（t-4c67 の plan-4 の段 B）。起こし方の命令と確かめた結果は、立てた DevOps Engineer 担当が書き足す。
 
 ## 構え
@@ -36,4 +38,4 @@
 - bot は 2 つ:
   - 読むだけの bot（役 `DataConsumer`）: 断片の書き出しが使う。
   - 書く bot（用語集の項を作り直せる役）: 用語を移す・足す時だけ。移し終えたら token を取り消し、次に要る時に作り直す。
-- token は repo の外に置く（例 `~/.config/glossary/openmetadata-reader-token`・`…-writer-token`。mode 600）。repo・ページ・PR に写さない。
+- 秘密（bot の token・替えた admin の password・自分で作る JWT の鍵（private と public））は、どれも repo の外の `~/.config/glossary/`（folder は mode 700・file は 600。例 `openmetadata-reader-token`・`openmetadata-writer-token`）に置き、container には mount か file から読む env で渡す。公式の compose の `conf/private_key.der` を repo の下に作って置き替えない。docs・命令の例・ページ・PR には値を書かない。
