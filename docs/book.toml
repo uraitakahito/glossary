@@ -1,0 +1,13 @@
+# glossary の本（mdBook）。作るのは `mdbook build docs`（CI の docs.yml も同じ）。
+[book]
+title = "glossary"
+description = "サービスとその docs が使う用語集（OpenMetadata が正本）"
+language = "ja"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+git-repository-url = "https://github.com/uraitakahito/glossary"
+site-url = "/glossary/"
