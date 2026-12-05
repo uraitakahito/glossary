@@ -6,6 +6,7 @@
 
 - [OpenMetadata を立てる](run.md)
 - [用語を書き出す・引く](terms.md)
+- [担当が MCP で用語を読む](mcp.md)
 
 # 作る
 

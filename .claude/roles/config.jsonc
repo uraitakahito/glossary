@@ -5,7 +5,7 @@
     "checks": [
       {
         "name": "shellcheck",
-        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "ci/test.sh", "ci/testdata/om/curl"],
+        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/om-mcp-headers", "ci/test.sh", "ci/testdata/om/curl"],
       },
       {
         "name": "test",
@@ -16,6 +16,18 @@
         "run": ["mdbook", "build", "docs"],
       },
     ],
+  },
+  // 担当の席に渡す MCP の server（書き方は roster の docs-site の設定のページの「担当の席に渡す MCP の server」）。
+  // roster が席を起こすたびに --mcp-config で渡し、deny を guard の settings の permissions.deny に足す。使い方は docs/src/mcp.md。
+  "mcp": {
+    // 用語集の正本 OpenMetadata の組み込みの MCP（2.1.1 は既定で有効）。読むだけの bot の token でつなぐ（bin/om-mcp-headers が file から読む）。
+    // deny は、tools/list で readOnlyHint が false の道具（2.1.1 の 4 つ）。版を上げたら見直す（docs/src/run.md の「止める・起こし直す」）。
+    "openmetadata": {
+      "url": "http://127.0.0.1:8808/mcp",
+      "headersHelper": "bin/om-mcp-headers",
+      "deny": ["create_entity", "patch_entity", "create_lineage", "create_test_case"],
+      "doc": "docs/src/mcp.md",
+    },
   },
   "infra": {
     // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動く担当と Product Manager が用語を読み書きするので、

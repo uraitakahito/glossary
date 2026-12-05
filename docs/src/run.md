@@ -219,6 +219,16 @@ container start openmetadata.box       # DB と検索が答えてから
 
 host の機械を起こし直すと止まったままになる。`container system start` の後に上の `start` を打ち、「確かめる」をする。版を上げる時は、新しい image で migrate を流し直してから server を起こす。
 
+版を上げた後は、MCP の書く道具が、みな `.claude/roles/config.jsonc` の `mcp.openmetadata.deny` にあるかを見る（担当の席は、deny に書いた名の道具だけを止める。名が変わる・増えると止めが外れる。[担当が MCP で用語を読む](mcp.md)）。下の 1 行が出す名（`readOnlyHint` が `true` でない道具）が、みな deny にあればよい。足りなければ deny を直す PR を出す。
+
+```sh
+(umask 077; bin/om-mcp-headers | jq -r '"Authorization: " + .Authorization' > "$TMPDIR/om.hdr")
+curl -s -H @"$TMPDIR/om.hdr" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -X POST http://127.0.0.1:8808/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  | jq -r '.result.tools[] | select(.annotations.readOnlyHint != true) | .name'
+rm "$TMPDIR/om.hdr"
+```
+
 ### 8808 が応えない時
 
 1. `container list` で 3 つが running かを見る。止まっていれば上の `start` の順で起こす。
