@@ -36,6 +36,8 @@
 | `openmetadata-writer-password` | 書く利用者 `glossary-writer` の password | 用語を移す・足す時だけ |
 | `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | 断片の書き出し |
 
+server が DB に入る利用者（`openmetadata_user`）の password は、image の既定のままにした（DB は network `openmetadata` の中だけで、host にも LAN にも出さないため）。替える時は `openmetadata.env` に `DB_USER_PASSWORD` を足し、DB の側の利用者の password も同じに替える。
+
 鍵の作り方（初めの 1 度。`~/.config/glossary/jwt` で）:
 
 ```sh
@@ -59,7 +61,7 @@ container network create openmetadata
 container volume create openmetadata-db-data-v1
 container volume create openmetadata-search-data-v1
 # elasticsearch は uid 1000 で動くので、volume の持ち主を替える（しないと failed to obtain node locks で落ちる）
-container run --rm -v openmetadata-search-data-v1:/d docker.io/library/rust:1.100.0-alpine chown 1000:0 /d
+container run --rm -v openmetadata-search-data-v1:/d docker.io/library/alpine:3.20 chown 1000:0 /d
 
 # DB と検索 engine
 container run -d --name openmetadata-db.box --network openmetadata \
@@ -152,6 +154,8 @@ curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: applica
 
 Airflow（ingestion）は足さなくてよい。
 
+門で作った用語集 `gate-check` は、確かめの後に項ごと消した（段 C で移す本当の用語に混ざらないように）。
+
 ## memory と負荷
 
 2026-12-05、立てた後に `container stats --no-stream` で見た値:
@@ -169,7 +173,8 @@ Airflow（ingestion）は足さなくてよい。
 
 ```sh
 container stop openmetadata.box openmetadata-search.box openmetadata-db.box
-container start openmetadata-db.box openmetadata-search.box
+container start openmetadata-db.box
+container start openmetadata-search.box
 container start openmetadata.box       # DB と検索が答えてから
 ```
 
