@@ -1,0 +1,28 @@
+name: test
+
+# bin/ の script の試験（ci/test.sh。OpenMetadata と GitHub は読まない）と shellcheck、dist の断片が頭の行と合うか。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: shellcheck
+        run: shellcheck bin/export bin/check-fragments bin/pull ci/test.sh
+      - name: 試験
+        run: ci/test.sh
+      - name: dist の断片が書き出した物のままか
+        run: |
+          for d in dist/*/; do
+            [ -d "$d" ] || continue
+            bin/check-fragments "$d"
+          done

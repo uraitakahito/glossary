@@ -1,0 +1,45 @@
+#!/bin/sh
+# 用語の断片が、書き出した物のままかを見る（手で直していないか）。
+#
+# 使い方:
+#   bin/check-fragments <断片の folder>                 断片ごとに、頭の行の sha256 と中身が合うか
+#   bin/check-fragments <断片の folder> <dist の folder>  加えて、断片が dist の同じ項の物と同じか
+#                                                       （引いた側の CI が、glossary の版の dist と比べる）
+# 断片の file の名は <用語集>.<name>.md（引いた側）か <name>.md（dist の中）。どちらも頭の行の FQN で dist の物を引く。
+# 合わない物があれば並べて 1 で終わる。
+set -eu
+
+dir=${1:?断片の folder を書く}
+dist=${2:-}
+status=0
+found=0
+for f in "$dir"/*.md; do
+  [ -e "$f" ] || continue
+  head=$(head -n 1 "$f")
+  case $head in
+    '<!-- glossary: '*) ;;
+    *) continue ;;   # 断片でない file（手で書く頁など）は見ない
+  esac
+  found=$((found + 1))
+  fqn=$(printf '%s' "$head" | sed -E 's/^<!-- glossary: ([^ ]+) .*/\1/')
+  want=$(printf '%s' "$head" | sed -E 's/.* sha256:([0-9a-f]{12}).*/\1/')
+  got=$(tail -n +2 "$f" | shasum -a 256 | cut -c1-12)
+  if [ "$want" != "$got" ]; then
+    echo "check-fragments: $f: 中身が書き出した物と違う（手で直した？ 直すのは OpenMetadata で、書き出し直して引く）" >&2
+    status=1
+  fi
+  if [ -n "$dist" ]; then
+    g=${fqn%%.*}
+    name=${fqn#*.}
+    src="$dist/$g/$name.md"
+    if [ ! -e "$src" ]; then
+      echo "check-fragments: $f: glossary の dist に $g/$name.md が無い" >&2
+      status=1
+    elif ! cmp -s "$f" "$src"; then
+      echo "check-fragments: $f: glossary の dist の物と違う（版を上げて引き直す）" >&2
+      status=1
+    fi
+  fi
+done
+[ "$status" -eq 0 ] && echo "check-fragments: 断片 $found つ、合う"
+exit "$status"

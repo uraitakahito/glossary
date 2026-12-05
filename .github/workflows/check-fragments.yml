@@ -1,0 +1,66 @@
+name: check-fragments
+
+# 使う側の repo の CI が呼ぶ（workflow_call）。使う側の一覧（既定 docs/glossary.json）の版の glossary を取り、
+# 引いた断片が、その版の dist と同じか・手で直していないかを見る。新しい版があれば警告を出す（落とさない）。
+#
+# 呼び方（使う側の .github/workflows/*.yml）:
+#   jobs:
+#     glossary:
+#       uses: uraitakahito/glossary/.github/workflows/check-fragments.yml@v1
+#       with:
+#         list: docs/glossary.json
+
+on:
+  workflow_call:
+    inputs:
+      list:
+        description: 引く項の一覧の file（使う側の repo の root から）
+        type: string
+        default: docs/glossary.json
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 一覧の版と folder を読む
+        id: list
+        env:
+          LIST: ${{ inputs.list }}
+        run: |
+          version=$(jq -r .version "$LIST")
+          case $version in v[0-9]*) ;; *) echo "::error::一覧の version は v<数> の tag を書く: $version"; exit 1 ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dir=$(jq -r .dir "$LIST")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: uraitakahito/glossary
+          ref: ${{ steps.list.outputs.version }}
+          path: .glossary
+          fetch-depth: 0
+      - name: 断片が版の dist と同じか
+        env:
+          DIR: ${{ steps.list.outputs.dir }}
+        run: .glossary/bin/check-fragments "$DIR" .glossary/dist
+      - name: 一覧の項がみな引いてあるか
+        env:
+          LIST: ${{ inputs.list }}
+          DIR: ${{ steps.list.outputs.dir }}
+        run: |
+          status=0
+          for fqn in $(jq -r '.terms[]' "$LIST"); do
+            [ -e "$DIR/$fqn.md" ] || { echo "::error::$fqn が引いてない（glossary の bin/pull を打つ）"; status=1; }
+          done
+          exit "$status"
+      - name: 新しい版があれば知らせる
+        env:
+          VERSION: ${{ steps.list.outputs.version }}
+        run: |
+          latest=$(git -C .glossary tag --list 'v*' --sort=-version:refname | head -n 1)
+          if [ -n "$latest" ] && [ "$latest" != "$VERSION" ]; then
+            echo "::warning::glossary に新しい版 $latest がある（今は $VERSION）"
+          fi

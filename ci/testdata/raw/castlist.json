@@ -1,0 +1,4 @@
+[
+  {"name": "turn-b", "displayName": "回 B", "entityStatus": "In Review", "version": 0.2, "synonyms": [], "description": "まだ承認されていない項。"},
+  {"name": "term-a", "displayName": "語 A", "entityStatus": "Approved", "version": 0.3, "synonyms": ["b-alias", "a-alias"], "description": "語 A の説明。[語 B](#turn-b) を指す。\n\n- 箇条 1"}
+]
