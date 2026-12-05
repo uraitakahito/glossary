@@ -30,12 +30,13 @@
     },
     // 書く側: 書く利用者 glossary-writer の PAT（期限 1 時間。bin/om-mcp-write-headers がその都度作る）でつなぐ。
     // optIn: TPM 担当が roster assign --mcp openmetadata-write で許した席（用語を直す課題の席）にだけ渡す。
-    // 書いた項は、用語集の reviewer（pm）の承認に回る（In Review）。役 GlossaryWriter は項を作る・説明と表示名を直すだけ（run.md の「利用者と bot」）。
+    // glossary-writer は使わない間は無効なので、つながるのは DevOps Engineer 担当が戻した間だけ（run.md の「書く利用者を無効にする・戻す」）。
+    // 直すだけ: 項を作る create_entity も止める（作る時に reviewers に自分を書くと、承認を飛ばせた。台帳 #1052）。直した項は pm の承認に回る（In Review）。
     // protect: 書く利用者の秘密を、どの席の Bash・Read からも止める（DevOps Engineer 担当の Bash は通す。字を替えれば回れる守り）。
     "openmetadata-write": {
       "url": "http://127.0.0.1:8808/mcp",
       "headersHelper": "bin/om-mcp-write-headers",
-      "deny": ["create_lineage", "create_test_case"],
+      "deny": ["create_entity", "create_lineage", "create_test_case"],
       "doc": "docs/src/mcp.md",
       "optIn": true,
       "protect": ["~/.config/glossary/openmetadata-writer-password", "~/.config/glossary/openmetadata-writer-pat"],

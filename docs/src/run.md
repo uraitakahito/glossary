@@ -123,7 +123,7 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 |---|---|---|---|---|
 | `admin` | `admin@open-metadata.org` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
 | `pm` | `pm@open-metadata.org` | 利用者（Product Manager） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
-| `glossary-writer` | `glossary-writer@open-metadata.org` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossary`・`glossaryTerm` に Create・EditAll・ViewAll） | 用語を移す・足す時だけ |
+| `glossary-writer` | `glossary-writer@open-metadata.org` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossaryTerm` に Create・EditDescription・EditDisplayName、`glossary`・`glossaryTerm` に ViewAll。2026-12-05 に EditAll から絞った） | 用語を移す・足す・直す時だけ（戻した間。担当の席は MCP の書く口 `openmetadata-write` でも直す） |
 | `glossary-reader` | `glossary-reader@open-metadata.org`（bot なので login しない。token で読む） | bot | `GlossaryReader`（自前の役。policy `GlossaryReaderPolicy`: `glossary`・`glossaryTerm` に ViewAll だけ） | 断片の書き出し・MCP。token は期限なし。読むと 200、書くと 403 |
 
 login は `POST /api/v1/users/login` に `{"email": "<上の email>", "password": "<password を base64 にした物>"}` を送る。password を生のまま送ると 400 になる。`~/.config/glossary/` の password の file は終わりに改行があるので、落としてから base64 にする（改行ごと base64 にすると 401 になる）。書く利用者が無効の間（soft delete）も 401 になる。
@@ -170,7 +170,10 @@ curl -s -H "Authorization: Bearer $READER_TOKEN" $API/permissions/glossaryTerm/n
 
 ### 書く利用者を無効にする・戻す
 
-`glossary-writer` は、用語を移し終えたら無効にする（t-4c67 の段 C の後。t-4c67 の担当が知らせる）。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。
+`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の Product Manager の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題の担当が【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。担当の席の MCP の書く口（`openmetadata-write`。[担当が MCP で用語を読む](mcp.md)）も、戻した間だけつながる。
+
+> [!WARNING]
+> **戻した間は、書く利用者で承認を飛ばせる道が 1 つ残る。**項を作る時の中身に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にする（作った人が reviewer なので自分で承認した扱い。役を絞っても、作る権限は reviewers の欄を見ない。2026-12-05。台帳 #1052）。だから MCP の書く口では項を作る `create_entity` を止め、戻す間はできるだけ短くする。REST で項を作る時は reviewers を書かない。workflow でこの自動の承認を外せるかは、別の課題で調べる。
 
 ```sh
 # admin の token で（login は POST /api/v1/users/login。password は base64）

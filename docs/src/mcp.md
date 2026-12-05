@@ -28,17 +28,20 @@
 
 TPM 担当が `roster assign <Key> … --mcp openmetadata-write` で許した席にだけ、書く側の server `openmetadata-write` が渡る（`roster hello` に「書く MCP: openmetadata-write（TPM 担当が許した…）」の行が出る）。許されていない席は直さない（直す課題なら、TPM 担当に許しを頼む）。
 
-- token: `bin/om-mcp-write-headers` が、つなぐ時に書く利用者 `glossary-writer` の password の file で login し、期限 1 時間の PAT を作る（期限の 10 分前に作り直し、前の PAT は取り消す）。値は `~/.config/glossary/` の file にだけあり、席の Bash と Read からは roster が止める（設定の `protect`）。1 時間を過ぎて道具が 401 になったら、Claude Code の `/mcp` でつなぎ直す。
-- 守り: 役 `GlossaryWriter` は、項を作る・説明と表示名を直すだけ（用語集を作る・reviewer や状態を替える・消す、はできない）。書いた項は、用語集の reviewer（`pm`）の承認に回る。
+- **つながるのは、書く利用者を戻した間だけ**: `glossary-writer` は使わない間は無効（[立て方](run.md)の「書く利用者を無効にする・戻す」）。直す前に【ask-devops】で戻してもらい、済んだら無効に戻してもらう。無効の間は、書く側の headersHelper が「login できない」で落ち、`roster hello` に警告が出る（書く道具は使えない）。戻してもらった後に席を起こすか、Claude Code の `/mcp` でつなぎ直す。
+- **直すだけ**: 書く側でも `create_entity`（項を作る）は止めてある。項を作る時に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にした（2026-12-05。台帳 #1052）。新しい項が要る時は、TPM 担当に伝える（今の道: 書く利用者で REST、reviewers を書かずに作る）。
+
+- token: `bin/om-mcp-write-headers` が、つなぐ時に書く利用者 `glossary-writer` の password の file で login し、期限 1 時間の PAT を作る（期限の 10 分前に作り直し、前の PAT は取り消す）。値は `~/.config/glossary/` の file にだけあり、席の Bash と Read からは roster が止める（設定の `protect`）。1 時間を過ぎた時と、ほかの許した席が作り直した時に道具が 401 になる。その時は Claude Code の `/mcp` でつなぎ直す。
+- 守り: 役 `GlossaryWriter` は、項を作る・説明と表示名を直すだけ（用語集を作る・reviewer を替える・消す、はできない。状態は承認の workflow だけが替える）。直した項は、用語集の reviewer（`pm`）の承認に回る。
 
 手順（3 手）:
 
 1. 今を読む: `mcp__openmetadata__get_entity_details`（`entityType: "glossaryTerm"`・`fqn`）。
-2. 直す: `mcp__openmetadata-write__patch_entity`（`entityType: "glossaryTerm"`・`fqn`・`patch: "[{\"op\":\"replace\",\"path\":\"/description\",\"value\":\"…\"}]"`）。新しい項は `mcp__openmetadata-write__create_entity`（`entityType: "glossaryTerm"`・`attributes: {"glossary": {"type": "glossary", "fullyQualifiedName": "castlist"}}`）。
+2. 直す: `mcp__openmetadata-write__patch_entity`（`entityType: "glossaryTerm"`・`fqn`・`patch: "[{\"op\":\"replace\",\"path\":\"/description\",\"value\":\"…\"}]"`）。直せるのは説明（`/description`）と表示名（`/displayName`）だけ。
 3. 承認に回ったのを見る: 1〜2 分後に、手順 1 と同じ道具で `entityStatus` が `In Review` になったのを見てから、「承認に回した」と報告する。2 分待っても `Approved` のままなら、TPM 担当に知らせる（承認を飛ばしたおそれ）。
 
 - 説明は承認の前にすぐ替わる（版の履歴に残る）。docs への書き出し（`bin/export`）は Approved の項しか断片にしないので、承認まで docs は前の文のまま。
-- **間違えて書いた時**: 前の文（`terms/<用語集>.json` の `description`、か REST の `GET /api/v1/glossaryTerms/<id>/versions/<版>`）で、もう 1 度 `patch_entity` する。その直しも承認に回るので、Product Manager は戻した方を承認する。要らない項を作った時は、書く利用者では消せないので、TPM 担当に伝える（DevOps Engineer 担当が消す）。
+- **間違えて書いた時**: 前の文（`terms/<用語集>.json` の `description`、か REST の `GET /api/v1/glossaryTerms/<id>/versions/<版>`）で、もう 1 度 `patch_entity` する。その直しも承認に回るので、Product Manager は戻した方を承認する。
 
 ## つながらない時
 
