@@ -134,6 +134,35 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 >
 > そのとき項の版の履歴（`/api/v1/glossaryTerms/<id>/versions` の `updatedBy`）も見た。直したのは `glossary-writer` と `pm` だけで、読む bot の直しは無かった。
 
+### 読む bot の役と方針を作る
+
+読む bot を作り直した時・新しい OpenMetadata を立てた時に、admin の token で打つ（login は `POST /api/v1/users/login`。password は base64）。
+
+```sh
+API=http://127.0.0.1:8808/api/v1
+AUTH="Authorization: Bearer $ADMIN_TOKEN"
+# 1. 方針: 用語集と用語集の項を読むだけ
+curl -s -X POST -H "$AUTH" -H 'Content-Type: application/json' $API/policies -d '{
+  "name": "GlossaryReaderPolicy",
+  "description": "用語集と用語集の項を読むだけ（読む bot 用）",
+  "rules": [{"name": "GlossaryReaderRule", "resources": ["glossary", "glossaryTerm"], "operations": ["ViewAll"], "effect": "allow"}]
+}'
+# 2. 役
+curl -s -X POST -H "$AUTH" -H 'Content-Type: application/json' $API/roles -d '{
+  "name": "GlossaryReader", "description": "用語集を読むだけの役（読む bot）", "policies": ["GlossaryReaderPolicy"]
+}'
+# 3. 読む bot の役を GlossaryReader だけにする（DataConsumer と DefaultBotRole を外す）
+BOT_ID=$(curl -s -H "$AUTH" $API/users/name/glossary-reader | jq -r .id)
+ROLE_ID=$(curl -s -H "$AUTH" $API/roles/name/GlossaryReader | jq -r .id)
+curl -s -X PATCH -H "$AUTH" -H 'Content-Type: application/json-patch+json' $API/users/$BOT_ID \
+  -d "[{\"op\":\"replace\",\"path\":\"/roles\",\"value\":[{\"id\":\"$ROLE_ID\",\"type\":\"role\"}]}]"
+# 4. 確かめ（読む bot の token で）: View 系 3 つだけが出る
+curl -s -H "Authorization: Bearer $READER_TOKEN" $API/permissions/glossaryTerm/name/castlist.api-request \
+  | jq -r '.permissions[] | select(.access=="allow") | .operation'
+```
+
+読む bot を新しく作る時は、`authenticationMechanism` の `JWT`（`JWTTokenExpiry: Unlimited`）で利用者を作り、`PUT /api/v1/bots` で bot にする。token は `GET /api/v1/users/auth-mechanism/<id>` の `config.JWTToken` を `~/.config/glossary/openmetadata-reader-token`（600）に書く。作ると `DefaultBotRole` が付くので、続けて上の 3 をする。
+
 > [!IMPORTANT]
 > **bot が作った・直した項では、承認の workflow（`GlossaryTermApprovalWorkflow`）が起きない。**項は Draft のままで、reviewer に Task が届かない（server の log に `glossaryTerm-entityCreated` の合図が出ない）。だから書く側は bot でなく、bot でない利用者 `glossary-writer` にした（同じ役で作った項は In Review になる）。bot に書かせ直さない。
 
