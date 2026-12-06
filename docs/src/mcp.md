@@ -29,7 +29,7 @@
 TPM 担当が `roster assign <Key> … --mcp openmetadata-write` で許した席にだけ、書く側の server `openmetadata-write` が渡る（`roster hello` に「書く MCP: openmetadata-write（TPM 担当が許した…）」の行が出る）。許されていない席は直さない（直す課題なら、TPM 担当に許しを頼む）。
 
 - **つながるのは、書く利用者を戻した間だけ**: `glossary-writer` は使わない間は無効（[立て方](run.md)の「書く利用者を無効にする・戻す」）。直す前に【ask-devops】で戻してもらい、済んだら無効に戻してもらう。無効の間は、書く側の headersHelper が「login できない」で落ち、`roster hello` に警告が出る（書く道具は使えない）。戻してもらった後に席を起こすか、Claude Code の `/mcp` でつなぎ直す。
-- **直すだけ**: 書く側でも `create_entity`（項を作る）は止めてある。項を作る時に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にした（2026-12-05。台帳 #1052）。新しい項が要る時は、TPM 担当に伝える（今の道: 書く利用者で REST、reviewers を書かずに作る）。
+- **直すだけ**: 書く側でも `create_entity`（項を作る）は止めてある。項を作る時に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にした（2026-12-05。台帳 #1052）。新しい項が要る時は、TPM 担当に伝える（今の道: 書く利用者で REST、reviewers を書かずに作る。作るのは DevOps Engineer 担当で、作る中身の JSON を担当が書いて渡し、DevOps が 1 回の手の中で「reviewers が無いのを確かめる → 書く利用者を戻す → POST → In Review を見る → 無効に戻す」を済ませる。2026-12-06 の t-a2h6 の項 `castlist.actor`）。
 
 - token: `bin/om-mcp-write-headers` が、つなぐ時に書く利用者 `glossary-writer` の password の file で login し、期限 1 時間の PAT を作る（期限の 10 分前に作り直し、前の PAT は取り消す）。値は `~/.config/glossary/` の file にだけあり、席の Bash と Read からは roster が止める（設定の `protect`）。1 時間を過ぎた時と、ほかの許した席が作り直した時に道具が 401 になる。その時は Claude Code の `/mcp` でつなぎ直す。
 - 守り: 書く口で使えるのは、説明と表示名を直す `patch_entity` だけ（`create_entity` は止めてある）。役 `GlossaryWriter` も、用語集を作る・reviewer を替える・消す、はできない（状態は承認の workflow だけが替える）。直した項は、用語集の reviewer（`pm`）の承認に回る。
