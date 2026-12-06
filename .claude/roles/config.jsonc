@@ -45,7 +45,7 @@
   "infra": {
     // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動く担当と Product Manager が用語を読み書きするので、
     // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer 担当だけが打てる）。
-    // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/（段 C で足す）にもあるが、承認の Task と版の履歴は DB にだけある）。
+    // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/ にもあるが、承認の Task と版の履歴は DB にだけある）。
     // container: openmetadata.box（server。127.0.0.1:8808 → 8585）・openmetadata-db.box（DB）・openmetadata-search.box（検索 engine）・
     // openmetadata-migrate.box（起こすたびに 1 度流れて終わる migrate）。network は default（2026-12-05 に自前の network openmetadata から移した。#993）。volume は openmetadata-db-data-v1・openmetadata-search-data-v1。
     // 名は DevOps Engineer 担当が立てる時に替えてよい（替えたら、ここも同じ PR で直す）。
