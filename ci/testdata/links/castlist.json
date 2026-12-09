@@ -1,0 +1,29 @@
+[
+ {
+  "name": "term-a",
+  "displayName": "語 A",
+  "entityStatus": "Approved",
+  "version": 0.4,
+  "synonyms": [],
+  "description": "[a](/glossary/castlist.term-b) [b](/glossary/castlist.nope) [c](/glossary/other.x) [d](https://ex.test/castlist/glossary.html#fig) [e](https://ex.test/castlist/api.html#put-使用量) [f](https://ex.test/castlist/api.html) [g](https://ex.test/castlist/x/y.html#z) [h](https://ex.test/castlist-foo/a.html#z) [i](https://ex.test/castlist/glossary.html#fig \"t\") [j](https://other.test/) [k](#term-c) [l](rel.md#x) [m](http://127.0.0.1:8808/glossary/castlist.term-b)",
+  "fullyQualifiedName": "castlist.term-a"
+ },
+ {
+  "name": "term-b",
+  "displayName": "語 B",
+  "entityStatus": "In Review",
+  "version": 0.2,
+  "synonyms": [],
+  "description": "承認待ち。前の断片が repo に在る。",
+  "fullyQualifiedName": "castlist.term-b"
+ },
+ {
+  "name": "term-c",
+  "displayName": "語 C",
+  "entityStatus": "Draft",
+  "version": 0.1,
+  "synonyms": [],
+  "description": "断片がまだ無い。",
+  "fullyQualifiedName": "castlist.term-c"
+ }
+]

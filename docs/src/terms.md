@@ -16,7 +16,7 @@ OpenMetadata（承認済みの項）
 
 用語を OpenMetadata で足す・直して、reviewer（Product Manager）が承認した後に:
 
-1. `bin/export` を打つ（OpenMetadata を読み、`terms/` と `dist/` を書き直す）。書き出す用語集は `glossaries.txt`。
+1. `bin/export` を打つ（OpenMetadata を読み、`terms/` と `dist/` を書き直す）。書き出す用語集は `glossaries.txt`（1 行に `<用語集>` か `<用語集> <本の頁の URL>`。下の「説明の中のリンク」）。
 2. 差を見て PR を出す。写し `terms/<用語集>.json` の差が、OpenMetadata で変わった物。
 3. merge したら、版の tag を打つ（[release を出す](release.md)）。
 
@@ -40,6 +40,21 @@ OpenMetadata（承認済みの項）
 
 - 見出しの id は項の name。使う側の頁の link（`#api-request`）と、hexascope の欄の `term`（項の URL）の両方が、この name を指す。
 - 説明に HTML を入れない。OpenMetadata は HTML の入った説明を消毒し、全角の括弧や backtick まで文字参照に替える。
+
+### 説明の中のリンク
+
+説明は、OpenMetadata の項の頁（項ごとに 1 頁）と、使う側の本の頁（用語集の項をみな 1 頁に並べる）の両方で読まれる。頁の中の印だけを指すリンク（`#fig-call`）や相対のリンク（`api.md#…`）は、本でしか届かない（t-c3s7）。**OpenMetadata の説明には、どこから開いても届く形で書く**:
+
+| 指す物 | OpenMetadata の説明に書く形 | 本の断片に書き戻す形 |
+|---|---|---|
+| 同じ用語集の項 | `/glossary/castlist.api-request`（host を書かない。OpenMetadata の項の頁） | `#api-request` |
+| 本の用語集の頁の図・節 | `https://uraitakahito.github.io/castlist/glossary.html#fig-call` | `#fig-call` |
+| 本のほかの頁 | `https://uraitakahito.github.io/castlist/api.html#putusage-トークンの使用量` | `api.md#putusage-トークンの使用量` |
+
+- 書き戻すのは `bin/export` で、`glossaries.txt` にその用語集の本の頁（`<用語集> https://…/<頁>.html`）を書いた用語集だけ。写し `terms/` は OpenMetadata の説明のまま。項へのリンクは、name が写しに在る項の時だけ書き戻す（項はみな本の同じ頁に並ぶ、を前提にする。使う側は、引いた項をみな同じ頁に include する）。
+- 印の日本語は字のまま書く（`%E3…` に符号化しない。書き戻しは字のまま前から比べる）。
+- `bin/export` は、OpenMetadata で届かないリンク（`#…`・相対）と、本で届かないリンク（書き戻した後に残った `/…`・`127.0.0.1`、断片の無い項を指す `#name`）を stderr に並べる（落とさない）。
+- 使う側が本の頁の名や folder を替える時は、`glossaries.txt` の URL と、OpenMetadata の説明の URL も直す。
 
 ## 引く（使う側の repo）
 

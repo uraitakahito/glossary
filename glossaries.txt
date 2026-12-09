@@ -1,1 +1,1 @@
-castlist
+castlist https://uraitakahito.github.io/castlist/glossary.html

@@ -6,7 +6,9 @@
 #   bin/export --check    書かずに、OpenMetadata から作った物と repo の物を比べる（差があれば 1）
 #   bin/export --from <dir>  OpenMetadata を読まず、<dir>/<用語集>.json（API の答えの data の形）から作る（試験用）
 #
-# 書き出す用語集は glossaries.txt に 1 行ずつ（# で始まる行と空の行は読み飛ばす）。
+# 書き出す用語集は glossaries.txt に 1 行ずつ（# で始まる行と空の行は読み飛ばす）。行の形:
+#   <用語集>                 断片のリンクは OpenMetadata の文のまま
+#   <用語集> <本の頁の URL>    その用語集の項をみな並べた本の頁（https://…/<頁>.html）。断片に書く時、リンクを本の中の形に戻す
 # 読む先と token（repo の外。値は表にも、process の引数にも出さない）:
 #   GLOSSARY_OM_URL     既定 http://127.0.0.1:8808
 #   GLOSSARY_OM_TOKEN_FILE  既定 ~/.config/glossary/openmetadata-reader-token（読むだけの bot）
@@ -17,6 +19,14 @@
 #   承認待ちの項の断片は、前に書いた物をそのまま残す。写しに無い項（消した・名を替えた）の断片は消す。
 # - 項の name は、docs の見出しの id にもなるので ^[a-z0-9][a-z0-9-]*$ だけを受ける。親を持つ項（子の項）は受けない。
 #   合わない項があれば、その用語集は何も書かずに 1 で終わる（用語集ごと。glossaries.txt の前の用語集は、もう書いてある）。
+# - リンクの書き戻し（本の頁を書いた用語集の、断片だけ。写しは OpenMetadata の文のまま）。Markdown のリンク ](…) の先を、
+#   字のまま前から比べて替える（上から順に、初めに当たった物）:
+#     /glossary/<用語集>.<name>（name が写しに在る項）   → #<name>（項はみな本の同じ頁に並ぶ）
+#     <本の頁>#<印>                                     → #<印>
+#     <本の頁と同じ folder>/<頁>.html#<印>                → <頁>.md#<印>（mdBook の原文の形）
+#   ほかの URL は替えない。OpenMetadata の文には、どこから開いても届く上の左の形で書く（docs/src/terms.md）。
+# - 見張り（stderr に並べる。落とさない）: OpenMetadata で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
+#   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1 の先と、断片の無い項を指す #<name>）。
 set -eu
 
 root=${GLOSSARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -93,9 +103,28 @@ check_terms() {
   fi
 }
 
+# リンクの書き戻し（jq）。$g・$book・$dir・$names を受ける。$book が空なら替えない。
+# 先は空白と ) を含まない字、後ろに "title" が付いてもよい。jq の $ は jq の変数なので、shell では展開しない。
+# shellcheck disable=SC2016
+links_jq='
+def target_map:
+  . as $u
+  | ("/glossary/" + $g + ".") as $p
+  | if ($u | startswith($p)) and (($u | ltrimstr($p)) as $n | $names | index([$n]) != null) then "#" + ($u | ltrimstr($p))
+    elif ($u | startswith($book + "#")) then "#" + ($u | ltrimstr($book + "#"))
+    elif ($u | startswith($dir)) and (($u | ltrimstr($dir)) | test("^[^/#?]+\\.html#")) then ($u | ltrimstr($dir) | sub("\\.html#"; ".md#"))
+    else $u end;
+def links_back:
+  if $book == "" then . else gsub("\\]\\((?<u>[^)\\s]+)(?<t>\\s+\"[^\"]*\")?\\)"; "](" + (.u | target_map) + (.t // "") + ")") end;
+def link_targets: [scan("\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)") | .[0]];
+'
+
 # $work/out に、repo と同じ形の terms/ と dist/ を作る。
 build() {
   g=$1
+  book=$2
+  dir=
+  [ -n "$book" ] && dir=${book%/*}/
   mkdir -p "$work/out/terms" "$work/out/dist/$g"
   jq --arg g "$g" '
     [ .[] | {
@@ -107,6 +136,7 @@ build() {
         synonyms: ((.synonyms // []) | sort),
         description: (.description // "")
       } ] | sort_by(.name)' "$work/raw/$g.json" > "$work/out/terms/$g.json"
+  names=$(jq -c '[.[].name]' "$work/out/terms/$g.json")
   n=$(jq length "$work/out/terms/$g.json")
   i=0
   while [ "$i" -lt "$n" ]; do
@@ -114,8 +144,8 @@ build() {
     i=$((i + 1))
     [ "$(jq -r .status "$work/term.json")" = Approved ] || continue
     name=$(jq -r .name "$work/term.json")
-    jq -r '
-      "## " + .displayName + " {#" + .name + "}\n\n" + .description
+    jq -r --arg g "$g" --arg book "$book" --arg dir "$dir" --argjson names "$names" "$links_jq"'
+      "## " + .displayName + " {#" + .name + "}\n\n" + (.description | links_back)
       + (if (.synonyms | length) > 0 then "\n\n別名: " + (.synonyms | join("・")) else "" end)' "$work/term.json" > "$work/body.md"
     sum=$(shasum -a 256 < "$work/body.md" | cut -c1-12)
     {
@@ -136,14 +166,47 @@ stale() {
   done
 }
 
+# 見張り: 届かないリンクを stderr に並べる（落とさない）。
+watch_links() {
+  g=$1
+  # OpenMetadata で届かない: Approved の項の文の、# で始まる・scheme も / も無い先
+  jq -r --arg g "$g" --arg book "" --arg dir "" --argjson names '[]' "$links_jq"'
+    .[] | select(.status == "Approved") | .name as $n
+    | .description | link_targets[]
+    | select(startswith("#") or ((test("^[A-Za-z][A-Za-z0-9+.-]*:") or startswith("/")) | not))
+    | "export: OpenMetadata で届かないリンク: " + $g + "." + $n + " → " + .' "$work/out/terms/$g.json" >&2
+  # 本で届かない: 書き出した断片に残った / で始まる・127.0.0.1 の先と、断片の無い項を指す #<name>
+  for f in "$work/out/dist/$g"/*.md; do
+    [ -e "$f" ] || continue
+    b=$(basename "$f" .md)
+    tail -n +2 "$f" | jq -Rrs --arg g "$g" --arg book "" --arg dir "" --argjson names '[]' "$links_jq"'link_targets[]' > "$work/targets"
+    while read -r u; do
+      case $u in
+        /* | *127.0.0.1*) echo "export: 本で届かないリンク: $g.$b → $u" >&2 ;;
+        \#*)
+          t=${u#\#}
+          jq -e --arg t "$t" 'any(.[]; .name == $t)' "$work/out/terms/$g.json" > /dev/null || continue
+          [ -e "$work/out/dist/$g/$t.md" ] || [ -e "$root/dist/$g/$t.md" ] || echo "export: 本で届かないリンク（断片の無い項）: $g.$b → $u" >&2
+          ;;
+      esac
+    done < "$work/targets"
+  done
+}
+
 [ -z "$from" ] && make_auth
 status=0
 grep -v -e '^#' -e '^[[:space:]]*$' "$root/glossaries.txt" > "$work/list"
-while read -r g; do
+while read -r g book extra; do
   printf '%s' "$g" | grep -Eq "$name_re" || { echo "export: glossaries.txt の名が合わない: $g" >&2; exit 1; }
+  [ -z "$extra" ] || { echo "export: glossaries.txt の行の欄が多い: $g" >&2; exit 1; }
+  if [ -n "$book" ]; then
+    printf '%s' "$book" | grep -Eq '^https://[^[:space:]#?]+/[^/[:space:]#?]+\.html$' \
+      || { echo "export: glossaries.txt の本の頁は https://…/<頁>.html の形で書く: $g $book" >&2; exit 1; }
+  fi
   fetch "$g"
   check_terms "$g"
-  build "$g"
+  build "$g" "$book"
+  watch_links "$g"
   stale "$g" > "$work/stale"
   if [ "$mode" = check ]; then
     diff -u "$root/terms/$g.json" "$work/out/terms/$g.json" || status=1
