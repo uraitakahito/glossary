@@ -59,6 +59,37 @@ GLOSSARY_ROOT="$t/gone" "$here/bin/export" --from "$here/ci/testdata/raw" > /dev
 [ ! -e "$t/gone/dist/castlist/removed.md" ] || fail "写しに無い項の断片を消していない"
 [ -e "$t/gone/dist/castlist/term-a.md" ] || fail "残す断片を消した"
 
+# export: リンクの書き戻し（本の頁を書いた用語集の断片だけ）と見張り
+mkdir -p "$t/links/dist/castlist"
+echo 'castlist https://ex.test/castlist/glossary.html' > "$t/links/glossaries.txt"
+printf '<!-- glossary: castlist.term-b 版 0.1 sha256:000000000000（書き出した物。直すのは OpenMetadata で） -->\n## 語 B {#term-b}\n' > "$t/links/dist/castlist/term-b.md"
+GLOSSARY_ROOT="$t/links" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2> "$t/links.err" || fail "書き戻しの export"
+body=$(sed -n 4p "$t/links/dist/castlist/term-a.md")
+expect='[a](#term-b) [b](/glossary/castlist.nope) [c](/glossary/other.x) [d](#fig) [e](api.md#put-使用量) [f](https://ex.test/castlist/api.html) [g](https://ex.test/castlist/x/y.html#z) [h](https://ex.test/castlist-foo/a.html#z) [i](#fig "t") [j](https://other.test/) [k](#term-c) [l](rel.md#x) [m](http://127.0.0.1:8808/glossary/castlist.term-b) [n](http://localhost:8808/glossary/castlist.term-b)'
+[ "$body" = "$expect" ] || fail "書き戻し: $body"
+jq -e '.[] | select(.name == "term-a") | .description | contains("(/glossary/castlist.term-b)")' "$t/links/terms/castlist.json" > /dev/null || fail "写しを書き戻した"
+grep -qx 'export: OpenMetadata で届かないリンク: castlist.term-a → #term-c' "$t/links.err" || fail "見張り: OpenMetadata の #"
+grep -qx 'export: OpenMetadata で届かないリンク: castlist.term-a → rel.md#x' "$t/links.err" || fail "見張り: OpenMetadata の相対"
+if grep -q 'OpenMetadata で届かないリンク: .* → /glossary/' "$t/links.err"; then fail "見張り: /glossary/ を OpenMetadata で届かないとした"; fi
+grep -qx 'export: 本で届かないリンク: castlist.term-a → /glossary/castlist.nope' "$t/links.err" || fail "見張り: 写しに無い name"
+grep -qx 'export: 本で届かないリンク: castlist.term-a → /glossary/other.x' "$t/links.err" || fail "見張り: ほかの用語集"
+grep -qx 'export: 本で届かないリンク: castlist.term-a → http://127.0.0.1:8808/glossary/castlist.term-b' "$t/links.err" || fail "見張り: 127.0.0.1"
+grep -qx 'export: 本で届かないリンク: castlist.term-a → http://localhost:8808/glossary/castlist.term-b' "$t/links.err" || fail "見張り: localhost"
+grep -qx 'export: 本で届かないリンク（断片の無い項）: castlist.term-a → #term-c' "$t/links.err" || fail "見張り: 断片の無い項"
+if grep -q '→ #term-b$' "$t/links.err"; then fail "見張り: 前の断片が在る承認待ちの項を出した"; fi
+GLOSSARY_ROOT="$t/links" "$here/bin/export" --check --from "$here/ci/testdata/links" > /dev/null 2>&1 || fail "書き戻した物で --check に差"
+# 本の頁を書かない用語集は替えない
+mkdir -p "$t/nolinks"
+echo castlist > "$t/nolinks/glossaries.txt"
+GLOSSARY_ROOT="$t/nolinks" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2>&1 || fail "本の頁の無い export"
+sed -n 4p "$t/nolinks/dist/castlist/term-a.md" | grep -q '^\[a\](/glossary/castlist.term-b) ' || fail "本の頁の無い用語集を書き戻した"
+# 本の頁の欄の形が違えば止まる
+for bad in 'http://ex.test/castlist/glossary.html' 'https://ex.test/castlist/' 'https://ex.test/castlist/glossary.html#x' 'https://ex.test/castlist/glossary.html extra'; do
+  mkdir -p "$t/badbook"
+  echo "castlist $bad" > "$t/badbook/glossaries.txt"
+  if GLOSSARY_ROOT="$t/badbook" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2>&1; then fail "本の頁の形を受けた: $bad"; fi
+done
+
 # check-fragments: file の名と頭の行の項が違う・folder が無い
 mkdir -p "$t/swap"
 cp "$t/repo/dist/castlist/term-a.md" "$t/swap/castlist.other.md"

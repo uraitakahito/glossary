@@ -10,4 +10,4 @@
 - この repo が持たない物: 欄と用語の結び。結びは、データを出す源が `hexascope/1` の frame の列の `term`（用語の項の URL）に書く。
 - 秘密（OpenMetadata の admin の password・bot の token・鍵）は repo に入れない。
 
-書き出す用語集の一覧は `glossaries.txt`。書き出し・引く・検査の script は `bin/`。
+書き出す用語集の一覧は `glossaries.txt`（1 行に用語集の名と、書けばその項を並べた本の頁の URL。[用語を書き出す・引く](terms.md)の「説明の中のリンク」）。書き出し・引く・検査の script は `bin/`。
