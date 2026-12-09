@@ -65,7 +65,7 @@ echo 'castlist https://ex.test/castlist/glossary.html' > "$t/links/glossaries.tx
 printf '<!-- glossary: castlist.term-b 版 0.1 sha256:000000000000（書き出した物。直すのは OpenMetadata で） -->\n## 語 B {#term-b}\n' > "$t/links/dist/castlist/term-b.md"
 GLOSSARY_ROOT="$t/links" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2> "$t/links.err" || fail "書き戻しの export"
 body=$(sed -n 4p "$t/links/dist/castlist/term-a.md")
-expect='[a](#term-b) [b](/glossary/castlist.nope) [c](/glossary/other.x) [d](#fig) [e](api.md#put-使用量) [f](https://ex.test/castlist/api.html) [g](https://ex.test/castlist/x/y.html#z) [h](https://ex.test/castlist-foo/a.html#z) [i](#fig "t") [j](https://other.test/) [k](#term-c) [l](rel.md#x) [m](http://127.0.0.1:8808/glossary/castlist.term-b)'
+expect='[a](#term-b) [b](/glossary/castlist.nope) [c](/glossary/other.x) [d](#fig) [e](api.md#put-使用量) [f](https://ex.test/castlist/api.html) [g](https://ex.test/castlist/x/y.html#z) [h](https://ex.test/castlist-foo/a.html#z) [i](#fig "t") [j](https://other.test/) [k](#term-c) [l](rel.md#x) [m](http://127.0.0.1:8808/glossary/castlist.term-b) [n](http://localhost:8808/glossary/castlist.term-b)'
 [ "$body" = "$expect" ] || fail "書き戻し: $body"
 jq -e '.[] | select(.name == "term-a") | .description | contains("(/glossary/castlist.term-b)")' "$t/links/terms/castlist.json" > /dev/null || fail "写しを書き戻した"
 grep -qx 'export: OpenMetadata で届かないリンク: castlist.term-a → #term-c' "$t/links.err" || fail "見張り: OpenMetadata の #"
@@ -74,6 +74,7 @@ if grep -q 'OpenMetadata で届かないリンク: .* → /glossary/' "$t/links.
 grep -qx 'export: 本で届かないリンク: castlist.term-a → /glossary/castlist.nope' "$t/links.err" || fail "見張り: 写しに無い name"
 grep -qx 'export: 本で届かないリンク: castlist.term-a → /glossary/other.x' "$t/links.err" || fail "見張り: ほかの用語集"
 grep -qx 'export: 本で届かないリンク: castlist.term-a → http://127.0.0.1:8808/glossary/castlist.term-b' "$t/links.err" || fail "見張り: 127.0.0.1"
+grep -qx 'export: 本で届かないリンク: castlist.term-a → http://localhost:8808/glossary/castlist.term-b' "$t/links.err" || fail "見張り: localhost"
 grep -qx 'export: 本で届かないリンク（断片の無い項）: castlist.term-a → #term-c' "$t/links.err" || fail "見張り: 断片の無い項"
 if grep -q '→ #term-b$' "$t/links.err"; then fail "見張り: 前の断片が在る承認待ちの項を出した"; fi
 GLOSSARY_ROOT="$t/links" "$here/bin/export" --check --from "$here/ci/testdata/links" > /dev/null 2>&1 || fail "書き戻した物で --check に差"

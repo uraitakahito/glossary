@@ -52,8 +52,10 @@ OpenMetadata（承認済みの項）
 | 本のほかの頁 | `https://uraitakahito.github.io/castlist/api.html#putusage-トークンの使用量` | `api.md#putusage-トークンの使用量` |
 
 - 書き戻すのは `bin/export` で、`glossaries.txt` にその用語集の本の頁（`<用語集> https://…/<頁>.html`）を書いた用語集だけ。写し `terms/` は OpenMetadata の説明のまま。項へのリンクは、name が写しに在る項の時だけ書き戻す（項はみな本の同じ頁に並ぶ、を前提にする。使う側は、引いた項をみな同じ頁に include する）。
+- 本の頁を書いた用語集の断片は、その本のためだけの物。ほかの repo は引かない。その本は、引く項から指す項もみな引く（見張りは glossary の dist に断片が在るかだけを見るので、本が引いていない項へのリンクには黙る）。
+- code span・code block の中の `](…)` も書き戻される（リンクの書き方を code で示す説明は、本では書き戻した形で出る）。
 - 印の日本語は字のまま書く（`%E3…` に符号化しない。書き戻しは字のまま前から比べる）。
-- `bin/export` は、OpenMetadata で届かないリンク（`#…`・相対）と、本で届かないリンク（書き戻した後に残った `/…`・`127.0.0.1`、断片の無い項を指す `#name`）を stderr に並べる（落とさない）。
+- `bin/export` は、OpenMetadata で届かないリンク（`#…`・相対）と、本で届かないリンク（書き戻した後に残った `/…`・`127.0.0.1`・`localhost`、断片の無い項を指す `#name`）を stderr に並べる（落とさない）。
 - 使う側が本の頁の名や folder を替える時は、`glossaries.txt` の URL と、OpenMetadata の説明の URL も直す。
 
 ## 引く（使う側の repo）

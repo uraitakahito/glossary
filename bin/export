@@ -26,7 +26,7 @@
 #     <本の頁と同じ folder>/<頁>.html#<印>                → <頁>.md#<印>（mdBook の原文の形）
 #   ほかの URL は替えない。OpenMetadata の文には、どこから開いても届く上の左の形で書く（docs/src/terms.md）。
 # - 見張り（stderr に並べる。落とさない）: OpenMetadata で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
-#   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1 の先と、断片の無い項を指す #<name>）。
+#   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1・localhost の先と、断片の無い項を指す #<name>）。
 set -eu
 
 root=${GLOSSARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -182,7 +182,7 @@ watch_links() {
     tail -n +2 "$f" | jq -Rrs --arg g "$g" --arg book "" --arg dir "" --argjson names '[]' "$links_jq"'link_targets[]' > "$work/targets"
     while read -r u; do
       case $u in
-        /* | *127.0.0.1*) echo "export: 本で届かないリンク: $g.$b → $u" >&2 ;;
+        /* | *127.0.0.1* | *localhost*) echo "export: 本で届かないリンク: $g.$b → $u" >&2 ;;
         \#*)
           t=${u#\#}
           jq -e --arg t "$t" 'any(.[]; .name == $t)' "$work/out/terms/$g.json" > /dev/null || continue
