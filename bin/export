@@ -8,7 +8,8 @@
 #
 # 書き出す用語集は glossaries.txt に 1 行ずつ（# で始まる行と空の行は読み飛ばす）。行の形:
 #   <用語集>                 断片のリンクは OpenMetadata の文のまま
-#   <用語集> <本の頁の URL>    その用語集の項をみな並べた本の頁（https://…/<頁>.html）。断片に書く時、リンクを本の中の形に戻す
+#   <用語集> <本の頁の URL>    その用語集の項をみな並べた本の頁（https://…/<頁>.html か、/ で終わる https://…/<頁>/）。
+#                            断片に書く時、リンクを本の中の形に戻す
 # 読む先と token（repo の外。値は表にも、process の引数にも出さない）:
 #   GLOSSARY_OM_URL     既定 http://127.0.0.1:8808
 #   GLOSSARY_OM_TOKEN_FILE  既定 ~/.config/glossary/openmetadata-reader-token（読むだけの bot）
@@ -24,6 +25,7 @@
 #     /glossary/<用語集>.<name>（name が写しに在る項）   → #<name>（項はみな本の同じ頁に並ぶ）
 #     <本の頁>#<印>                                     → #<印>
 #     <本の頁と同じ folder>/<頁>.html#<印>                → <頁>.md#<印>（mdBook の原文の形）
+#   本の頁が / で終わる時（Starlight の頁など）、上の「本の頁と同じ folder」はその頁そのもの（https://…/<頁>/）。
 #   ほかの URL は替えない。OpenMetadata の文には、どこから開いても届く上の左の形で書く（docs/src/terms.md）。
 # - 見張り（stderr に並べる。落とさない）: OpenMetadata で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
 #   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1・localhost の先と、断片の無い項を指す #<name>）。
@@ -123,6 +125,7 @@ def link_targets: [scan("\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)") | .[0]];
 build() {
   g=$1
   book=$2
+  # 書き戻しの folder: .html の頁はその親、/ で終わる頁はその頁そのもの
   dir=
   [ -n "$book" ] && dir=${book%/*}/
   mkdir -p "$work/out/terms" "$work/out/dist/$g"
@@ -200,8 +203,8 @@ while read -r g book extra; do
   printf '%s' "$g" | grep -Eq "$name_re" || { echo "export: glossaries.txt の名が合わない: $g" >&2; exit 1; }
   [ -z "$extra" ] || { echo "export: glossaries.txt の行の欄が多い: $g" >&2; exit 1; }
   if [ -n "$book" ]; then
-    printf '%s' "$book" | grep -Eq '^https://[^[:space:]#?]+/[^/[:space:]#?]+\.html$' \
-      || { echo "export: glossaries.txt の本の頁は https://…/<頁>.html の形で書く: $g $book" >&2; exit 1; }
+    printf '%s' "$book" | grep -Eq '^https://[^[:space:]#?]+/[^/[:space:]#?]+(\.html|/)$' \
+      || { echo "export: glossaries.txt の本の頁は https://…/<頁>.html か https://…/<頁>/ の形で書く: $g $book" >&2; exit 1; }
   fi
   fetch "$g"
   check_terms "$g"
