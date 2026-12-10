@@ -1,0 +1,20 @@
+[
+ {
+  "name": "term-a",
+  "displayName": "語 A",
+  "entityStatus": "Approved",
+  "version": 0.2,
+  "synonyms": [],
+  "description": "[a](/glossary/roster.term-b) [b](https://ex.test/roster/glossary/#term-b) [c](https://ex.test/roster/glossary/#fig \"t\") [d](https://ex.test/roster/glossary/) [e](https://ex.test/roster/glossary) [f](https://ex.test/roster/other/#x) [g](https://ex.test/castlist/glossary.html#session)",
+  "fullyQualifiedName": "roster.term-a"
+ },
+ {
+  "name": "term-b",
+  "displayName": "語 B",
+  "entityStatus": "Approved",
+  "version": 0.1,
+  "synonyms": [],
+  "description": "[a](https://ex.test/roster/glossary/#term-a)",
+  "fullyQualifiedName": "roster.term-b"
+ }
+]

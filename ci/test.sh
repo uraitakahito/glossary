@@ -83,8 +83,18 @@ mkdir -p "$t/nolinks"
 echo castlist > "$t/nolinks/glossaries.txt"
 GLOSSARY_ROOT="$t/nolinks" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2>&1 || fail "本の頁の無い export"
 sed -n 4p "$t/nolinks/dist/castlist/term-a.md" | grep -q '^\[a\](/glossary/castlist.term-b) ' || fail "本の頁の無い用語集を書き戻した"
+# / で終わる本の頁（Starlight の頁など）を受け、同じ頁へのリンクを #<name>・#<印> に書き戻す（folder はその頁そのもの）
+mkdir -p "$t/slash"
+echo 'roster https://ex.test/roster/glossary/' > "$t/slash/glossaries.txt"
+GLOSSARY_ROOT="$t/slash" "$here/bin/export" --from "$here/ci/testdata/slash" > /dev/null 2> "$t/slash.err" || fail "/ で終わる本の頁を受けない"
+body=$(sed -n 4p "$t/slash/dist/roster/term-a.md")
+expect='[a](#term-b) [b](#term-b) [c](#fig "t") [d](https://ex.test/roster/glossary/) [e](https://ex.test/roster/glossary) [f](https://ex.test/roster/other/#x) [g](https://ex.test/castlist/glossary.html#session)'
+[ "$body" = "$expect" ] || fail "/ で終わる頁の書き戻し: $body"
+sed -n 4p "$t/slash/dist/roster/term-b.md" | grep -qx '\[a\](#term-a)' || fail "/ で終わる頁の同じ頁のリンク"
+[ ! -s "$t/slash.err" ] || fail "/ で終わる頁で見張りが出た: $(cat "$t/slash.err")"
+GLOSSARY_ROOT="$t/slash" "$here/bin/export" --check --from "$here/ci/testdata/slash" > /dev/null 2>&1 || fail "/ で終わる頁で --check に差"
 # 本の頁の欄の形が違えば止まる
-for bad in 'http://ex.test/castlist/glossary.html' 'https://ex.test/castlist/' 'https://ex.test/castlist/glossary.html#x' 'https://ex.test/castlist/glossary.html extra'; do
+for bad in 'http://ex.test/castlist/glossary.html' 'https://ex.test/' 'https://ex.test/castlist//' 'https://ex.test/castlist/glossary' 'https://ex.test/castlist/glossary.html#x' 'https://ex.test/castlist/glossary/#x' 'https://ex.test/castlist/glossary.html extra'; do
   mkdir -p "$t/badbook"
   echo "castlist $bad" > "$t/badbook/glossaries.txt"
   if GLOSSARY_ROOT="$t/badbook" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2>&1; then fail "本の頁の形を受けた: $bad"; fi
