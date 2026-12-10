@@ -169,6 +169,20 @@ jq '.expiry = (now * 1000 + 60000 | floor)' "$t/pat" > "$t/pat.tmp" && mv "$t/pa
 mkdir "$t/pat.lock" && touch -t 202001010000 "$t/pat.lock"
 [ "$(w)" = '{"Authorization": "Bearer pat.jwt.3"}' ] || fail "古い錠で作り直さない"
 [ ! -e "$t/pat.lock" ] || fail "錠が残った"
+# OpenMetadata が手元の PAT を断れば（401。書く利用者を無効にして戻した後など）、期限の内でも作り直し、前の PAT を取り消す
+: > "$t/wstate.checks"
+echo pat.jwt.3 > "$t/wstate.dead"
+[ "$(w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "断られた PAT を作り直さない"
+grep -qx 'id-3' "$t/wstate.revoked" || fail "断られた PAT を取り消さない"
+[ "$(cat "$t/wstate.checks")" = 2 ] || fail "確かめの数（錠の前と後で 1 度ずつ）: $(cat "$t/wstate.checks")"
+[ "$(w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "作り直した PAT を使い回さない"
+# 確かめが届かない時は、手元の PAT を返し、作り直さない
+[ "$(FAKE_CHECK_DOWN=1 w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "届かない時に手元の PAT を返さない"
+[ "$(cat "$t/wstate")" = 4 ] || fail "届かない時に PAT を作り直した"
+# 401 でない誤り（500 など）も、手元の PAT を返し、作り直さない
+[ "$(FAKE_CHECK_CODE=500 w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "500 の時に手元の PAT を返さない"
+[ "$(cat "$t/wstate")" = 4 ] || fail "500 の時に PAT を作り直した"
+if grep -q -e 'pass' -e 'cGFzcyB3b3Jk' -e 'login.jwt' -e 'pat.jwt' "$t/wlog"; then fail "password か token が curl の引数に載った（確かめ）"; fi
 rm "$t/pat"
 if FAKE_LOGIN_FAIL=1 w > /dev/null 2> "$t/err"; then fail "login に落ちても 0"; fi
 grep -q 'login できない' "$t/err" || fail "login に落ちた訳が出ない"

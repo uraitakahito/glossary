@@ -1,10 +1,14 @@
 #!/bin/sh
 # om-mcp-write-headers の試験の偽の curl。引数を $FAKE_CURL_LOG に 1 行ずつ書き（-d @ の file の中身は書かない）、URL で答える。
 # login は $FAKE_LOGIN_FAIL があれば 401。PAT は呼ぶたびに番号を増やす（$FAKE_STATE の file）。取り消した id は $FAKE_STATE.revoked に書く。
+# 今の利用者を読む GET（PAT を受けるかの確かめ）は、-K - の stdin の PAT が $FAKE_STATE.dead の行にあれば 401、ほかは 200。
+# 呼んだ数を $FAKE_STATE.checks に書く。$FAKE_CHECK_DOWN があれば届かない（000 を出して 7）。$FAKE_CHECK_CODE があれば、その番号を返す。
 set -eu
 out=
 url=
 data=
+cfg=
+wfmt=
 for a in "$@"; do
   printf '%s\n' "$a" >> "$FAKE_CURL_LOG"
 done
@@ -12,12 +16,21 @@ while [ $# -gt 0 ]; do
   case $1 in
     -o) out=$2; shift ;;
     -d) data=${2#@}; shift ;;
-    -K | -H | -X) shift ;;
+    -K) cfg=$2; shift ;;
+    -w) wfmt=$2; shift ;;
+    -H | -X | -m) shift ;;
     http*) url=$1 ;;
   esac
   shift
 done
+code=200
 case $url in
+  */api/v1/users/loggedInUser)
+    echo $(($(cat "$FAKE_STATE.checks" 2> /dev/null || echo 0) + 1)) > "$FAKE_STATE.checks"
+    if [ -n "${FAKE_CHECK_DOWN:-}" ]; then printf '000'; exit 7; fi
+    tok=$(sed -n 's/^header = "Authorization: Bearer \(.*\)"$/\1/p' "$([ "$cfg" = - ] && echo /dev/stdin || echo "$cfg")")
+    if [ -n "${FAKE_CHECK_CODE:-}" ]; then code=$FAKE_CHECK_CODE; body='{}'
+    elif grep -qxF "$tok" "$FAKE_STATE.dead" 2> /dev/null; then code=401; body='{"code":401,"message":"Invalid or expired bearer token"}'; else body='{"name":"glossary-writer"}'; fi ;;
   */api/v1/users/login)
     if [ -n "${FAKE_LOGIN_FAIL:-}" ]; then body='{"code":401,"message":"bad"}'; else body='{"accessToken":"login.jwt.x"}'; fi ;;
   */api/v1/users/security/token)
@@ -31,3 +44,4 @@ case $url in
   *) echo "curl: (22) The requested URL returned error: 404" >&2; exit 22 ;;
 esac
 printf '%s' "$body" > "$out"
+[ -z "$wfmt" ] || printf '%s' "$code"

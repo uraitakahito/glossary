@@ -170,7 +170,7 @@ curl -s -H "Authorization: Bearer $READER_TOKEN" $API/permissions/glossaryTerm/n
 
 ### 書く利用者を無効にする・戻す
 
-`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の Product Manager の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題の担当が【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。担当の席の MCP の書く口（`openmetadata-write`。[担当が MCP で用語を読む](mcp.md)）も、戻した間だけつながる。
+`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の Product Manager の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題の担当が【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。担当の席の MCP の書く口（`openmetadata-write`。[担当が MCP で用語を読む](mcp.md)）も、戻した間だけつながる。無効にすると前の PAT は効かなくなる（戻しても 401 のまま）が、`bin/om-mcp-write-headers` は、OpenMetadata が手元の PAT を断れば作り直すので、戻した後の 1 度目のつなぎから通る（2026-12-10 の t-zpjz・t-2gjz では、断られた PAT を期限まで返し続け、`/mcp` のつなぎ直しを 2 度頼んだ。t-kvkh で直した）。
 
 > [!WARNING]
 > **戻した間は、書く利用者で承認を飛ばせる道が 1 つ残る。**項を作る時の中身に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にする（作った人が reviewer なので自分で承認した扱い。役を絞っても、作る権限は reviewers の欄を見ない。2026-12-05。台帳 #1052）。だから MCP の書く口では項を作る `create_entity` を止め、戻す間はできるだけ短くする。REST で項を作る時は reviewers を書かない。workflow でこの自動の承認を外せるかは、別の課題で調べる。
