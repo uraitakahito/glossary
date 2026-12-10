@@ -38,7 +38,7 @@ OpenMetadata（承認済みの項）
 別名: API request・request・リクエスト・回
 ```
 
-- 見出しの id は項の name。使う側の頁の link（`#api-request`）と、hexascope の欄の `term`（項の URL）の両方が、この name を指す。
+- 見出しの id は項の name。使う側の頁の link（`#api-request`）と、hexascope の項目の `term`（項の URL）の両方が、この name を指す。
 - 説明に HTML を入れない。OpenMetadata は HTML の入った説明を消毒し、全角の括弧や backtick まで文字参照に替える。
 
 ### 説明の中のリンク
