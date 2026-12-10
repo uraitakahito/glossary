@@ -2,7 +2,7 @@
 # Claude Code の MCP の headersHelper（書く側）: 書く利用者 glossary-writer の Personal Access Token（PAT。期限 1 時間）で header の JSON を出す（docs/src/mcp.md）。
 # roster が、TPM 担当が roster assign --mcp openmetadata-write で許した席にだけ渡す（.claude/roles/config.jsonc の mcp.openmetadata-write）。
 #
-# 手元の PAT の file が無いか、期限まで 10 分を切っていれば、password の file で login して PAT を作り直し、前の PAT は取り消す。
+# 手元の PAT の file が無いか、期限まで 10 分を切っているか、OpenMetadata が断れば（401）、password の file で login して PAT を作り直し、前の PAT は取り消す。
 # 値（password・login の token・PAT）は file と、curl に -K・-d @ で渡す一時の file にだけ置き、引数・stderr・log に出さない。stdout にだけ header を出す。
 #
 # 読む・書く file（repo の外。mode 600。roster の protect で席の Bash・Read からは止める）:
@@ -21,12 +21,22 @@ jwt_re='^[A-Za-z0-9._-]+$'
 die() { echo "om-mcp-write-headers: $1（docs/src/mcp.md）" >&2; exit 1; }
 header() { printf '{"Authorization": "Bearer %s"}' "$1"; }
 
-# 手元の PAT が期限まで 10 分より長く効くなら、それを使う。
+# PAT を OpenMetadata が受けるかを、軽い GET（今の利用者を読む）を 1 度呼んで見て、HTTP の番号を出す（届かなければ 000）。
+# PAT は curl の -K - に stdin で渡す（引数に載せない）。
+check() {
+  { printf 'header = "Authorization: Bearer '; printf '%s' "$1"; printf '"\n'; } |
+    curl -s -m 3 -K - -o /dev/null -w '%{http_code}' "$om/api/v1/users/loggedInUser" || true
+}
+
+# 手元の PAT が期限まで 10 分より長く効き、OpenMetadata が断らなければ、それを使う。
+# 期限の内でも、書く利用者を無効にして戻すと前の PAT は効かなくなる（401）。その時は作り直す。
+# 届かない・401 でない誤りの時は、手元の PAT を返す（作り直しても通らないので、前の PAT を取り消さない）。
 reuse() {
   [ -r "$pat_file" ] || return 1
   token=$(jq -r '.token // empty' "$pat_file" 2> /dev/null || true)
   expiry=$(jq -r '.expiry // 0' "$pat_file" 2> /dev/null || echo 0)
   printf '%s' "$token" | grep -Eq "$jwt_re" && [ "$expiry" -gt $(($(date +%s) * 1000 + 600000)) ] 2> /dev/null || return 1
+  [ "$(check "$token")" != 401 ] || return 1
   header "$token"
 }
 reuse && exit 0
