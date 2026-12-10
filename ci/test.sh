@@ -179,6 +179,9 @@ grep -qx 'id-3' "$t/wstate.revoked" || fail "断られた PAT を取り消さな
 # 確かめが届かない時は、手元の PAT を返し、作り直さない
 [ "$(FAKE_CHECK_DOWN=1 w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "届かない時に手元の PAT を返さない"
 [ "$(cat "$t/wstate")" = 4 ] || fail "届かない時に PAT を作り直した"
+# 401 でない誤り（500 など）も、手元の PAT を返し、作り直さない
+[ "$(FAKE_CHECK_CODE=500 w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "500 の時に手元の PAT を返さない"
+[ "$(cat "$t/wstate")" = 4 ] || fail "500 の時に PAT を作り直した"
 if grep -q -e 'pass' -e 'cGFzcyB3b3Jk' -e 'login.jwt' -e 'pat.jwt' "$t/wlog"; then fail "password か token が curl の引数に載った（確かめ）"; fi
 rm "$t/pat"
 if FAKE_LOGIN_FAIL=1 w > /dev/null 2> "$t/err"; then fail "login に落ちても 0"; fi
