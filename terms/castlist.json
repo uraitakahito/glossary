@@ -30,20 +30,20 @@
   {
     "fullyQualifiedName": "castlist.cache-read",
     "name": "cache-read",
-    "displayName": "cache 読み",
+    "displayName": "cache-read",
     "status": "Approved",
-    "version": "1.2",
+    "version": "1.5",
     "synonyms": [
       "cacheReadTokens"
     ],
-    "description": "[図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)の左の分。1 つの API リクエストで、Claude Code が model に送った会話のうち、前のリクエストまでに送って model の側の cache に入っていた分のトークン。Claude Code はリクエストを送るたびに会話を頭からみな送り直すが、cache にある分は model の側が cache から読むだけで済むので、単価は入力よりずっと安い。ふつうは、前のリクエストで送った分（前のリクエストの cache 読み ＋ cache 書き）とほぼ同じ。API の `cacheReadTokens`。"
+    "description": "[図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)の左の分。1 つの API リクエストで、Claude Code が model に送った会話のうち、前のリクエストまでに送って model の側の cache に入っていた分のトークン。Claude Code はリクエストを送るたびに会話を頭からみな送り直すが、cache にある分は model の側が cache から読むだけで済むので、単価は input-tokens よりずっと安い。ふつうは、前のリクエストで送った分（前のリクエストの cache-read ＋ cache-write）とほぼ同じ。API の `cacheReadTokens`。"
   },
   {
     "fullyQualifiedName": "castlist.cache-write",
     "name": "cache-write",
-    "displayName": "cache 書き",
+    "displayName": "cache-write",
     "status": "Approved",
-    "version": "0.9",
+    "version": "1.2",
     "synonyms": [
       "cacheWrite1hTokens",
       "cacheWrite5mTokens"
@@ -55,33 +55,33 @@
     "name": "context-window",
     "displayName": "context window",
     "status": "Approved",
-    "version": "0.9",
+    "version": "1.2",
     "synonyms": [
       "maximum context length"
     ],
-    "description": "model が 1 つのリクエストで扱えるトークンの上限（例: Claude Opus 5.5 は 1,000,000）。送った量（total input tokens）と、そのリクエストで書く出力（考えを含む）を合わせて数える。日本語の文でも訳さずに context window と書く。[total input tokens](/glossary/castlist.total-input-tokens) が上限を超えるリクエストは、API が断る。cache 読み・cache 書きの分も上限に数える（Anthropic の [context windows の文書](https://platform.claude.com/docs/en/build-with-claude/context-windows): \"Cached prompt prefixes still occupy the context window\"）。castlist はこの上限を数えない（器の量として行に入るのは、送った量の total input tokens の最大だけ）。業界の context length・maximum context length は、ふつうこの上限を指す。"
+    "description": "model が 1 つのリクエストで扱えるトークンの上限（例: Claude Opus 5.5 は 1,000,000）。送った量（total input tokens）と、そのリクエストで書く output-tokens（考えを含む）を合わせて数える。日本語の文でも訳さずに context window と書く。[total input tokens](/glossary/castlist.total-input-tokens) が上限を超えるリクエストは、API が断る。cache-read・cache-write の分も上限に数える（Anthropic の [context windows の文書](https://platform.claude.com/docs/en/build-with-claude/context-windows): \"Cached prompt prefixes still occupy the context window\"）。castlist はこの上限を数えない（器の量として行に入るのは、送った量の total input tokens の最大だけ）。業界の context length・maximum context length は、ふつうこの上限を指す。"
   },
   {
     "fullyQualifiedName": "castlist.input-tokens",
     "name": "input-tokens",
-    "displayName": "入力",
+    "displayName": "input-tokens",
     "status": "Approved",
-    "version": "1.2",
+    "version": "1.5",
     "synonyms": [
       "inputTokens"
     ],
-    "description": "[図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)のいちばん右の分。1 つの [API リクエスト](/glossary/castlist.api-request)で、Claude Code が model（Anthropic の API）に送った会話のうち、cache を使わなかった分（cache から読まず、cache にも入れなかった分）のトークン。Claude Code では会話のいちばん後ろの数トークンで、送った量のほとんどは [cache 読み](/glossary/castlist.cache-read) と [cache 書き](/glossary/castlist.cache-write) になる。ふつうの言葉の「入力」（送った物の全部）より狭い。送った物の全部は [total input tokens](/glossary/castlist.total-input-tokens)（入力 ＋ cache 読み ＋ cache 書き）。API の `inputTokens`。\n\n| 語 | 中身 | cache の分 | 同じ物 |\n|---|---|---|---|\n| 入力 | cache を使わない分（数トークン） | 含まない | Anthropic の usage の `input_tokens`・castlist の `inputTokens` |\n| total input tokens | 入力 ＋ cache 読み ＋ cache 書き（送った物の全部） | 含む | Anthropic の `total_input_tokens`。OpenAI の `prompt_tokens`・`input_tokens` と OpenTelemetry の `gen_ai.usage.input_tokens` も cache を含むので、こちらに近い |"
+    "description": "[図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)のいちばん右の分。1 つの [API リクエスト](/glossary/castlist.api-request)で、Claude Code が model（Anthropic の API）に送った会話のうち、cache を使わなかった分（cache から読まず、cache にも入れなかった分）のトークン。Claude Code では会話のいちばん後ろの数トークンで、送った量のほとんどは [cache-read](/glossary/castlist.cache-read) と [cache-write](/glossary/castlist.cache-write) になる。名に input とあるが、ふつうの言葉の「入力」（送った物の全部）より狭い。送った物の全部は [total input tokens](/glossary/castlist.total-input-tokens)（input-tokens ＋ cache-read ＋ cache-write）。API の `inputTokens`。\n\n| 語 | 中身 | cache の分 | 同じ物 |\n|---|---|---|---|\n| input-tokens | cache を使わない分（数トークン） | 含まない | Anthropic の usage の `input_tokens`・castlist の `inputTokens` |\n| total input tokens | input-tokens ＋ cache-read ＋ cache-write（送った物の全部） | 含む | Anthropic の `total_input_tokens`。OpenAI の `prompt_tokens`・`input_tokens` と OpenTelemetry の `gen_ai.usage.input_tokens` も cache を含むので、こちらに近い |"
   },
   {
     "fullyQualifiedName": "castlist.output-tokens",
     "name": "output-tokens",
-    "displayName": "出力",
+    "displayName": "output-tokens",
     "status": "Approved",
-    "version": "1.2",
+    "version": "1.5",
     "synonyms": [
       "outputTokens"
     ],
-    "description": "[図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)の下の分。1 つの API リクエストで、model が書いてレスポンスで返したトークン（考え・人への字・Claude Code に頼む命令）。考えの分も入る（考えの字は、会話の記録に残らないことがある）。単価がいちばん高い。total input tokens には入らない（ふつうは次のリクエストで会話に足され、次のリクエストの cache 書きになる）。API の `outputTokens`。"
+    "description": "[図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)の下の分。1 つの API リクエストで、model が書いてレスポンスで返したトークン（考え・人への字・Claude Code に頼む命令）。考えの分も入る（考えの字は、会話の記録に残らないことがある）。単価がいちばん高い。total input tokens には入らない（ふつうは次のリクエストで会話に足され、次のリクエストの cache-write になる）。API の `outputTokens`。"
   },
   {
     "fullyQualifiedName": "castlist.session",
@@ -97,12 +97,12 @@
     "name": "total-input-tokens",
     "displayName": "total input tokens",
     "status": "Approved",
-    "version": "2.2",
+    "version": "2.5",
     "synonyms": [
       "context length",
       "maxContext",
       "文脈の長さ"
     ],
-    "description": "1 つの [API リクエスト](/glossary/castlist.api-request)で、Claude Code が model に送った（model が読んだ）トークンの数。日本語の文でも訳さずに total input tokens と書く（Anthropic の語。prompt caching の文書の `total_input_tokens = cache_read_input_tokens + cache_creation_input_tokens + input_tokens` と、Claude Code の statusline の欄 `context_window.total_input_tokens` と同じ物）。前の名は「文脈の長さ」（英語 context length）。業界の context length はふつう model の上限（下の [context window](/glossary/castlist.context-window)）を指すので、名を替えた。\n\n- **足す物**: [入力](/glossary/castlist.input-tokens) ＋ [cache 読み](/glossary/castlist.cache-read) ＋ [cache 書き](/glossary/castlist.cache-write)（5 分と 1 時間の両方）。[下の図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)のとおり、3 つは 1 つのリクエストで送った会話の分かれ目で、3 つの和が送った物の全部になる。そのリクエストの[出力](/glossary/castlist.output-tokens)は入らない（出力は次のリクエストで会話に足され、次のリクエストの total input tokens に入る）。\n\n- **1 つのリクエストの値**: model は前のリクエストの中身を覚えていないので、Claude Code はリクエストを送るたびに、それまでの会話をみな添えて送る。だから会話が進むほど、1 つのリクエストの total input tokens は伸びていく（会話をまとめ直すと縮む）。total input tokens は、そのうちの 1 つのリクエストの量で、いくつかのリクエストの和ではない。\n- **行では最大を取る**: トークンの使用量の 1 行（[`PutUsage`](https://uraitakahito.github.io/castlist/api.html#putusage-トークンの使用量)）は、いくつかのリクエストのまとめ（castlist が受けるのは、同じ UTC の時の内のリクエスト。roster は、時計の 10 分の枠（UTC）ごとに 1 行にまとめる）。まとめる時、トークンの数・額・リクエストの数（`apiRequestCount`）は足すが、total input tokens だけは足さず、いちばん大きかった 1 つのリクエストの値を取る（画面や表では「最大の total input tokens」と書く。英語 Max total input tokens）。同じセッション・同じ時・同じ種類の行が 2 つ以上ある時も、読む側は大きい方を取る。\n- **金額とは、じかには比べられない**: 金額はリクエストごとの額の和で、リクエストの額は種類ごとのトークンの数 × 単価で決まる（cache 読みは安く、出力は高い）。最大の total input tokens は 1 つのリクエストの値でしかないので、リクエストの数や種類の割合が違えば、同じ最大の total input tokens でも金額は大きく違う。\n\n| どこ | 名 |\n|---|---|\n| API（`PutUsage`・`ListUsage` の行） | `peakTotalInputTokens`（行の中の最大。3.0.0 から。前の名は `maxContext`） |\n| DB（表 `usage`） | `peak_total_input_tokens`（3.0.0 の移行 0004 から。前の名は `max_context`） |\n| API・DB の段ごとの数 | `buckets`（total input tokens を 25,000 トークンの幅で段に分け、段ごとの [API リクエスト](/glossary/castlist.api-request)の数と額を数えた物） |\n| [hexascope](https://uraitakahito.github.io/hexascope/) の画面 | 項目「最大の total input tokens」（英語 Max total input tokens。この値を出す） |\n\n数えるのは送り手で、castlist は受けた値をそのまま残す（roster は、Claude Code の会話の記録から、1 つのリクエストごとに入力 ＋ cache 読み ＋ cache 書き（5 分・1 時間）を足して数える）。記録にメッセージとして残らないリクエストは数えない（下の「[API リクエスト](/glossary/castlist.api-request)」の「数えるのは、記録にメッセージとして残った物」）。"
+    "description": "1 つの [API リクエスト](/glossary/castlist.api-request)で、Claude Code が model に送った（model が読んだ）トークンの数。日本語の文でも訳さずに total input tokens と書く（Anthropic の語。prompt caching の文書の `total_input_tokens = cache_read_input_tokens + cache_creation_input_tokens + input_tokens` と、Claude Code の statusline の欄 `context_window.total_input_tokens` と同じ物）。前の名は「文脈の長さ」（英語 context length）。業界の context length はふつう model の上限（下の [context window](/glossary/castlist.context-window)）を指すので、名を替えた。\n\n- **足す物**: [input-tokens](/glossary/castlist.input-tokens) ＋ [cache-read](/glossary/castlist.cache-read) ＋ [cache-write](/glossary/castlist.cache-write)（5 分と 1 時間の両方）。[下の図](https://uraitakahito.github.io/castlist/glossary.html#fig-call)のとおり、3 つは 1 つのリクエストで送った会話の分かれ目で、3 つの和が送った物の全部になる。そのリクエストの [output-tokens](/glossary/castlist.output-tokens) は入らない（output-tokens は次のリクエストで会話に足され、次のリクエストの total input tokens に入る）。\n\n- **1 つのリクエストの値**: model は前のリクエストの中身を覚えていないので、Claude Code はリクエストを送るたびに、それまでの会話をみな添えて送る。だから会話が進むほど、1 つのリクエストの total input tokens は伸びていく（会話をまとめ直すと縮む）。total input tokens は、そのうちの 1 つのリクエストの量で、いくつかのリクエストの和ではない。\n- **行では最大を取る**: トークンの使用量の 1 行（[`PutUsage`](https://uraitakahito.github.io/castlist/api.html#putusage-トークンの使用量)）は、いくつかのリクエストのまとめ（castlist が受けるのは、同じ UTC の時の内のリクエスト。roster は、時計の 10 分の枠（UTC）ごとに 1 行にまとめる）。まとめる時、トークンの数・額・リクエストの数（`apiRequestCount`）は足すが、total input tokens だけは足さず、いちばん大きかった 1 つのリクエストの値を取る（画面や表では「最大の total input tokens」と書く。英語 Max total input tokens）。同じセッション・同じ時・同じ種類の行が 2 つ以上ある時も、読む側は大きい方を取る。\n- **金額とは、じかには比べられない**: 金額はリクエストごとの額の和で、リクエストの額は種類ごとのトークンの数 × 単価で決まる（cache-read は安く、output-tokens は高い）。最大の total input tokens は 1 つのリクエストの値でしかないので、リクエストの数や種類の割合が違えば、同じ最大の total input tokens でも金額は大きく違う。\n\n| どこ | 名 |\n|---|---|\n| API（`PutUsage`・`ListUsage` の行） | `peakTotalInputTokens`（行の中の最大。3.0.0 から。前の名は `maxContext`） |\n| DB（表 `usage`） | `peak_total_input_tokens`（3.0.0 の移行 0004 から。前の名は `max_context`） |\n| API・DB の段ごとの数 | `buckets`（total input tokens を 25,000 トークンの幅で段に分け、段ごとの [API リクエスト](/glossary/castlist.api-request)の数と額を数えた物） |\n| [hexascope](https://uraitakahito.github.io/hexascope/) の画面 | 項目「最大の total input tokens」（英語 Max total input tokens。この値を出す） |\n\n数えるのは送り手で、castlist は受けた値をそのまま残す（roster は、Claude Code の会話の記録から、1 つのリクエストごとに input-tokens ＋ cache-read ＋ cache-write（5 分・1 時間）を足して数える）。記録にメッセージとして残らないリクエストは数えない（下の「[API リクエスト](/glossary/castlist.api-request)」の「数えるのは、記録にメッセージとして残った物」）。"
   }
 ]
