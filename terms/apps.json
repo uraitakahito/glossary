@@ -1,0 +1,119 @@
+[
+  {
+    "fullyQualifiedName": "apps.artifact-shelf",
+    "name": "artifact-shelf",
+    "displayName": "artifact-shelf",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "メンバーが置くページ（HTML）と file を持つ置き場のサーバー。画面は持たず、一覧は [callboard](/glossary/apps.callboard) で見る。ページを置くのは [roster](/glossary/apps.roster) のメンバー。"
+  },
+  {
+    "fullyQualifiedName": "apps.authzdesk",
+    "name": "authzdesk",
+    "displayName": "authzdesk",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "道具が「この操作をしてよいか」を訊く、権限を管理するサービス。権限の付け外しは人が画面でする。使う道具の一つは [Web Capture](/glossary/apps.web-capture)。"
+  },
+  {
+    "fullyQualifiedName": "apps.browserhive",
+    "name": "browserhive",
+    "displayName": "BrowserHive",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "URL を渡すと、画面の写し・HTML・リンクの一覧などを作って置き場に残す、取り込みのサーバー。[Web Capture](/glossary/apps.web-capture) の部品で、何を取り込むかは [capture-ledger](/glossary/apps.capture-ledger) が決める。"
+  },
+  {
+    "fullyQualifiedName": "apps.callboard",
+    "name": "callboard",
+    "displayName": "callboard",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[pagetray](/glossary/apps.pagetray)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。"
+  },
+  {
+    "fullyQualifiedName": "apps.capture-ledger",
+    "name": "capture-ledger",
+    "displayName": "capture-ledger",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "どの URL を取り込むかを決め、取り込んだ物の台帳を持つ。[Web Capture](/glossary/apps.web-capture) の部品で、取り込むのは [BrowserHive](/glossary/apps.browserhive)。"
+  },
+  {
+    "fullyQualifiedName": "apps.capture-workbench",
+    "name": "capture-workbench",
+    "displayName": "capture-workbench",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "[Web Capture](/glossary/apps.web-capture) を作る人が、手元で開いて使う Web アプリ。[Web Capture](/glossary/apps.web-capture) の部品。"
+  },
+  {
+    "fullyQualifiedName": "apps.castlist",
+    "name": "castlist",
+    "displayName": "castlist",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "AI と人の作業の記録（[セッション](/glossary/castlist.session)）を持つサーバー。誰がいつ始めて終えたか、誰が誰を起こしたか、使ったトークンの量を残し、画面と検索のための値を返す。画面は [callboard](/glossary/apps.callboard) と [hexascope](/glossary/apps.hexascope) で見る。"
+  },
+  {
+    "fullyQualifiedName": "apps.four-keys",
+    "name": "four-keys",
+    "displayName": "four-keys",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "開発の速さと安定を表す 4 つの数（Four Keys）を、repo ごと・週ごとに数えて残すサーバーと命令。画面は持たず、[callboard](/glossary/apps.callboard) で見る。"
+  },
+  {
+    "fullyQualifiedName": "apps.glossary",
+    "name": "glossary",
+    "displayName": "glossary",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "この用語集の項を書き出して、各アプリの docs に配るための repo。用語の正本は OpenMetadata。書き出した項は [castlist](/glossary/apps.castlist)・[roster](/glossary/apps.roster) などの docs が引く。"
+  },
+  {
+    "fullyQualifiedName": "apps.hexascope",
+    "name": "hexascope",
+    "displayName": "hexascope",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "多次元のデータを、見る人が選んだ項目の散布図と 3D の空間で見て、探る画面。データは持たない。"
+  },
+  {
+    "fullyQualifiedName": "apps.pagetray",
+    "name": "pagetray",
+    "displayName": "pagetray",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "AI のメンバー同士が送ったメッセージの写しを持つサーバー。誰が誰に何を送り、いつ届いたかを残す。メッセージを配ることはしない。送るのは [roster](/glossary/apps.roster)、画面は [callboard](/glossary/apps.callboard) で見る。"
+  },
+  {
+    "fullyQualifiedName": "apps.roster",
+    "name": "roster",
+    "displayName": "roster",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "Product Manager（人）の仕事を、役割を分けた Claude Code のメンバーが助けるための道具。メンバーの起こし方と決まりと、メンバーの間でやりとりする `roster` という命令からなる。メンバーの記録は [castlist](/glossary/apps.castlist)、ページは [artifact-shelf](/glossary/apps.artifact-shelf)、メッセージの写しは [pagetray](/glossary/apps.pagetray) に残る。メンバーについては [メンバー](/glossary/roster.member)。"
+  },
+  {
+    "fullyQualifiedName": "apps.web-capture",
+    "name": "web-capture",
+    "displayName": "Web Capture",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "web のページを取り込んで残す仕組みのまとまり。[BrowserHive](/glossary/apps.browserhive)・[capture-ledger](/glossary/apps.capture-ledger)・[capture-workbench](/glossary/apps.capture-workbench) などからなる。"
+  }
+]

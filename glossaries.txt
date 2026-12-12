@@ -1,2 +1,3 @@
 castlist https://uraitakahito.github.io/castlist/glossary.html
 roster https://uraitakahito.github.io/roster/glossary/
+apps
