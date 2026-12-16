@@ -17,7 +17,7 @@
 | `openmetadata-migrate.box` | `docker.io/openmetadata/server:2.1.1` の `openmetadata-ops.sh migrate` | DB の表を合わせる。起こすたびに 1 度流れて終わる | 1.5 GiB・2 |
 | `openmetadata.box` | `docker.io/openmetadata/server:2.1.1`（heap 1 GB） | 画面と API。`127.0.0.1:8808` → 中の `8585` | 2 GiB・2 |
 
-- network は Apple の `container` の既定の `default`（ほかのサービスの container と同じ）。外（127.0.0.1）に出すのは server の口だけ。DB と検索 engine は `-p` で出さないので、host と LAN には出ない（default にいるほかの container からは届く）。名（`openmetadata-db.box` など）は default の DNS（`192.168.64.1`。domain `box`）で引ける。
+- network は Apple の `container` の既定の `default`（ほかのサービスの container と同じ）。外（127.0.0.1）に出すのは server の口だけ。DB と検索 engine は `-p` で出さないので、host と LAN には出ない（default にいるほかの container からは届く）。名（`openmetadata-db.box` など）は default の DNS（番地は default の gateway。domain `box`）で引ける。gateway の番地は、container の system を起こし直すと替わりうる（`192.168.64.1` だったのが、2026-12-13 から `192.168.66.1`）ので、`container network inspect default` の `ipv4Gateway` で見る。
 - 初めは自前の network `openmetadata` に置いたが、2026-12-05 14:55 JST ごろ、その host の側の bridge（`192.168.68.1`）が消え、server が DB の名を引けなくなった（台帳 #993。消えた訳は分からない）。default の container は無事だったので、同じ日に default へ移した。
 - Airflow（ingestion）は外す: `PIPELINE_SERVICE_CLIENT_ENABLED=false`。用語集と承認の Task は、Airflow 無しで動く（下の「門」）。server の log に `PipelineServiceClient is required for DefaultLogStorage` の ERROR が出るが、ingestion を使わないので害は無い。
 - Apple の `container` に compose は無いので、公式の `docker/docker-compose-quickstart/docker-compose.yml`（tag `2.1.1-release`）を、container ごとの `container run` に書き直した。
@@ -236,7 +236,14 @@ rm "$TMPDIR/om.hdr"
 
 1. `container list` で 3 つが running かを見る。止まっていれば上の `start` の順で起こす。
 2. server の log に `UnknownHostException: openmetadata-db.box`（DB の名を引けない）が続くかを見る: `container logs openmetadata.box 2>&1 | grep -c UnknownHost`。
-3. 名引きを見る: `dig +short @192.168.64.1 openmetadata-db.box` が番地を返すか。host の側の bridge を見る: `ifconfig | grep 'inet 192.168.64.1'` が出るか。
+3. 名引きと host の側の bridge を見る（番地は default の gateway。替わりうるので、初めの行で引く）。`dig` が番地を返し、`ifconfig` の行が出れば正常:
+
+   ```sh
+   gw=$(container network inspect default | jq -r '.[0].status.ipv4Gateway')
+   dig +short @"$gw" openmetadata-db.box
+   ifconfig | grep "inet $gw "
+   ```
+
 4. 番地が返らない・bridge が無い時は、3 つを止めて、DB・検索・server の順に起こし直す（上の `stop` と `start`）。DB を起こすと bridge と DNS が戻る（#993 では、これで戻った）。volume は消さない（承認の履歴は DB にだけある）。
 5. 起こし直したら「確かめる」をし、用語集の項の状態（Approved など）が残っているかを見る。
 6. default の bridge が消えた時は、ほかのサービス（callboard・castlist など）も止まる。その時は TPM 担当に相談する（ほかの container も起こし直しが要る）。
