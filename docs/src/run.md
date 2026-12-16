@@ -109,7 +109,7 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 
 ## 確かめる
 
-1. `container list` で `openmetadata.box`・`openmetadata-db.box`・`openmetadata-search.box` が running（`openmetadata-migrate.box` は stopped で終わっている）。
+1. `container list` で `openmetadata.box`・`openmetadata-db.box`・`openmetadata-search.box` が running（`openmetadata-migrate.box` は stopped で終わっている）。3 つが動いていて画面が答えるかは、`roster setup --check` の「通った: openmetadata（…）」でも分かる。
 2. `curl -s http://127.0.0.1:8808/api/v1/system/version` が `{"version":"2.1.1",…}` を返す（起きるまで 20 秒ほど）。
 3. `lsof -nP -iTCP:8808 -sTCP:LISTEN` が `127.0.0.1:8808` だけを出す（`*:` で始まる行があれば LAN に開いている）。DB（3306）と検索（9200）は host に出ていない。
 4. `curl -s http://127.0.0.1:8808/api/v1/system/config/jwks` の鍵（`n`）が、`~/.config/glossary/jwt/public_key.der` の modulus と同じ（公式の鍵のままでない）。
@@ -213,6 +213,14 @@ Airflow（ingestion）は足さなくてよい。
 
 ## 止める・起こし直す
 
+止まった時（host を起こし直した後など）は、Product Manager が、自分の terminal で、TPM 担当を起こす folder（ai）に移って `roster setup` を打つ。止まっている物だけを、DB → 検索 → server の順に、前の物が答えるのを待って起こし、終わりに `http://127.0.0.1:8808/api/v1/system/health` が 200 を返すかを見る（宣言は `.claude/roles/config.jsonc` の `infra.openmetadata` の `start`・`ready`・`healthz`）。ほかのサービスの止まっている物も、一緒に起こす。
+
+- 見るだけなら `roster setup --check`（どの担当も打てる）。止まっていれば「8. 設定が宣言した container（openmetadata）: 止まっている（起こす: …）」と出る。
+- 起こすだけで、作らない・版を上げない。container が無い時は、上の「起こす」で作る。
+- 「受け付けない: <名>」と出て止まったら、その container の log を見る。直した後にもう 1 度打つと、続きから起こす。
+
+DevOps Engineer 担当が、手入れで止めて起こし直す時は、次を打つ（`roster infra run openmetadata -- <命令>`）。
+
 ```sh
 container stop openmetadata.box openmetadata-search.box openmetadata-db.box
 container start openmetadata-db.box
@@ -220,7 +228,7 @@ container start openmetadata-search.box
 container start openmetadata.box       # DB と検索が答えてから
 ```
 
-host を起こし直すと止まったままになる。`container system start` の後に上の `start` を打ち、「確かめる」をする。版を上げる時は、新しい image で migrate を流し直してから server を起こす。
+起こした後は「確かめる」をする。版を上げる時は、新しい image で migrate を流し直してから server を起こす。
 
 版を上げた後は、MCP の書く道具が、みな `.claude/roles/config.jsonc` の `mcp.openmetadata.deny` にあるかを見る（担当の席は、deny に書いた名の道具だけを止める。名が変わる・増えると止めが外れる。[担当が MCP で用語を読む](mcp.md)）。下の 1 行が出す名（`readOnlyHint` が `true` でない道具）が、みな deny にあればよい。足りなければ deny を直す PR を出す。
 
@@ -234,7 +242,7 @@ rm "$TMPDIR/om.hdr"
 
 ### 8808 が応えない時
 
-1. `container list` で 3 つが running かを見る。止まっていれば上の `start` の順で起こす。
+1. `container list` で 3 つが running かを見る。止まっていれば `roster setup` で起こす（上の「止める・起こし直す」）。
 2. server の log に `UnknownHostException: openmetadata-db.box`（DB の名を引けない）が続くかを見る: `container logs openmetadata.box 2>&1 | grep -c UnknownHost`。
 3. 名引きと host の側の bridge を見る（番地は default の gateway。替わりうるので、初めの行で引く）。`dig` が番地を返し、`ifconfig` の行が出れば正常:
 
