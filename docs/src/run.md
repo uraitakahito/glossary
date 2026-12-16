@@ -236,12 +236,12 @@ rm "$TMPDIR/om.hdr"
 
 1. `container list` で 3 つが running かを見る。止まっていれば上の `start` の順で起こす。
 2. server の log に `UnknownHostException: openmetadata-db.box`（DB の名を引けない）が続くかを見る: `container logs openmetadata.box 2>&1 | grep -c UnknownHost`。
-3. 名引きと host の側の bridge を見る（番地は default の gateway。替わりうるので、初めの行で引く）:
+3. 名引きと host の側の bridge を見る（番地は default の gateway。替わりうるので、初めの行で引く）。`dig` が番地を返し、`ifconfig` の行が出れば正常:
 
    ```sh
    gw=$(container network inspect default | jq -r '.[0].status.ipv4Gateway')
-   dig +short @"$gw" openmetadata-db.box    # 番地を返すか
-   ifconfig | grep "inet $gw "              # 出るか
+   dig +short @"$gw" openmetadata-db.box
+   ifconfig | grep "inet $gw "
    ```
 
 4. 番地が返らない・bridge が無い時は、3 つを止めて、DB・検索・server の順に起こし直す（上の `stop` と `start`）。DB を起こすと bridge と DNS が戻る（#993 では、これで戻った）。volume は消さない（承認の履歴は DB にだけある）。
