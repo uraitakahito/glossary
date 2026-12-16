@@ -89,6 +89,18 @@
         "container v delete openmetadata-search-data*",
         "container v rm openmetadata-search-data*",
       ],
+      // host を起こし直した後などに止まっていれば、Product Manager が打つ roster setup が、この順に起こす（起こすだけ。作らない・版を上げない）。
+      // migrate は起こすたびに 1 度流れて終わる物で、同じ版で起こし直す時は要らないので入れない。
+      "start": ["openmetadata-db.box", "openmetadata-search.box", "openmetadata.box"],
+      // 前の物が受け付けるまで待ってから、次を起こす（path 無しは TCP でつながるか、有りは GET が 200 か。port は container の中の物で、host には出していない）。
+      // 検索は、条件を付けないと red（index を読み戻す途中）でも 200 を返す。yellow に届かなければ 408 になる（timeout は roster の 1 回の GET の上限 5 秒より短く）。
+      // 2026-12-16 の起こし直しでは、DB が約 2 秒、検索が約 15 秒、server が約 15 秒で答えた。host を起こし直した直後は遅くなるので、長めに取る。
+      "ready": {
+        "openmetadata-db.box": { "port": 3306, "seconds": 120 },
+        "openmetadata-search.box": { "port": 9200, "path": "/_cluster/health?wait_for_status=yellow&timeout=1s", "seconds": 120 },
+      },
+      "healthz": "http://127.0.0.1:8808/api/v1/system/health",
+      "healthzSeconds": 120,
     },
   },
 }
