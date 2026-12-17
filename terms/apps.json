@@ -58,9 +58,9 @@
     "name": "castlist",
     "displayName": "castlist",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
-    "description": "AI と人の作業の記録（[セッション](/glossary/castlist.session)）を持つサーバー。誰がいつ始めて終えたか、誰が誰を起こしたか、使ったトークンの量を残し、画面と検索のための値を返す。画面は [callboard](/glossary/apps.callboard) と [hexascope](/glossary/apps.hexascope) で見る。"
+    "description": "AI と人の作業の記録（[セッション](/glossary/castlist.session)）を持つサーバー。誰がいつ始めて終えたか、誰が誰を起こしたか、使ったトークンの量を残し、画面と検索のための値を返す。画面は [callboard](/glossary/apps.callboard) と [heptascope](/glossary/apps.heptascope) で見る。"
   },
   {
     "fullyQualifiedName": "apps.four-keys",
@@ -81,11 +81,11 @@
     "description": "この用語集の項を書き出して、各アプリの docs に配るための repo。用語の正本は OpenMetadata。書き出した項は [castlist](/glossary/apps.castlist)・[roster](/glossary/apps.roster) などの docs が引く。"
   },
   {
-    "fullyQualifiedName": "apps.hexascope",
-    "name": "hexascope",
-    "displayName": "hexascope",
+    "fullyQualifiedName": "apps.heptascope",
+    "name": "heptascope",
+    "displayName": "heptascope",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
     "description": "多次元のデータを、見る人が選んだ項目の散布図と 3D の空間で見て、探る画面。データは持たない。"
   },
