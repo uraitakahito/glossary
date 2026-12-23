@@ -59,6 +59,17 @@ OpenMetadata（承認済みの項）
 - 本の頁が `/` で終わる時（Starlight の頁など。`https://uraitakahito.github.io/roster/glossary/`）は、表の「本の用語集の頁」は `https://…/<頁>/#<印>` の形で、「本のほかの頁」は書き戻さない（その頁そのものを folder とみなすので、ほかの頁は当たらない。full URL のまま断片に残る）。
 - 使う側が本の頁の名や folder を替える時は、`glossaries.txt` の URL と、OpenMetadata の説明の URL も直す。
 
+## 公開しない用語集
+
+この repo は公開なので、書き出した写し（`terms/`。承認待ちの項も入る）と断片（`dist/`）は、誰でも読める。公開しない repo の用語集は、この repo に書き出さず、**使う側の repo が、自分の中に直に書き出す**。
+
+- 書き出さない用語集の名を `private-glossaries.txt` に書く（1 行に名を 1 つ）。`bin/export` は、書く先がこの repo の時に、次のどちらかで、書かずに 1 で終わる（`--check` も同じ）:
+  - `glossaries.txt` に、その名が在る（何も書かない）。
+  - 書き出す用語集の項（承認待ちも）の表示名・別名・説明に、その用語集の項の名（`<用語集>.<name>` の形。リンクの先 `/glossary/<用語集>.<name>` も）が出ている（その用語集を書かない）。公開する用語集の説明から、公開しない用語集の項へリンクしない。
+- 「書く先がこの repo」かは、`GLOSSARY_ROOT` が無い時だけでなく、`GLOSSARY_ROOT` がこの repo を指している時（相対の path・symlink も）にも、そう見る。
+- 使う側の repo は、自分の中の folder に `glossaries.txt`（その用語集の名）を置き、この repo の clone の `bin/export` を `GLOSSARY_ROOT=<その folder の path>` で流す。その folder に `terms/<用語集>.json` と `dist/<用語集>/<name>.md` が書かれる（形・承認済みだけを断片にする決まり・`--check` は、上の「書き出す」と同じ）。版の tag と `bin/pull` は通らない。断片を手で直していないかは、`bin/check-fragments <dist の中の folder>` で見られる。
+- この repo の PR・commit の文・試験にも、公開しない用語集の項の名と文を書かない（試験は作り物の名を使う）。
+
 ## 引く（使う側の repo）
 
 1. 一覧 `docs/glossary.json` を置く:

@@ -13,7 +13,8 @@
 # 読む先と token（repo の外。値は表にも、process の引数にも出さない）:
 #   GLOSSARY_OM_URL     既定 http://127.0.0.1:8808
 #   GLOSSARY_OM_TOKEN_FILE  既定 ~/.config/glossary/openmetadata-reader-token（読むだけの bot）
-#   GLOSSARY_ROOT       書く先の repo の root（既定はこの script の repo。試験用）
+#   GLOSSARY_ROOT       書く先の root（既定はこの script の repo）。公開しない用語集を、使う側の repo に直に書き出す時に、
+#                       その repo の中の folder（glossaries.txt を置いた所）を指す（docs/src/terms.md の「公開しない用語集」）。試験でも使う
 #
 # 決まり:
 # - 写しには、用語集の項をみな書く（承認待ちの項も）。断片を書くのは Approved の項だけ。
@@ -29,6 +30,12 @@
 #   ほかの URL は替えない。OpenMetadata の文には、どこから開いても届く上の左の形で書く（docs/src/terms.md）。
 # - 見張り（stderr に並べる。落とさない）: OpenMetadata で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
 #   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1・localhost の先と、断片の無い項を指す #<name>）。
+# - 書き出さない用語集の守り（この repo は公開。private-glossaries.txt に名を書いた用語集は、この repo に書き出さない）。
+#   書く先がこの script の repo（GLOSSARY_ROOT が無い・この repo を指している。path は symlink を解いて比べる）の時:
+#     glossaries.txt に、書き出さない用語集の名が在れば、何も書かずに 1 で終わる。
+#     写しに書く項（承認待ちも）の表示名・別名・説明に、書き出さない用語集の項の名（<用語集>.<name> の形。リンクの先も）が
+#     在れば、その用語集を書かずに 1 で終わる（--check も同じ）。
+#   書く先がほかの folder の時は当てない（使う側の repo が、自分の中に直に書き出す）。
 set -eu
 
 root=${GLOSSARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -51,6 +58,36 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' INT TERM
 
 name_re='^[a-z0-9][a-z0-9-]*$'
+
+# 書き出さない用語集の守り。書く先が、この script の repo（公開の repo）かを、symlink を解いた path で比べる。
+[ -d "$root" ] || { echo "export: 書く先の root が無い: $root" >&2; exit 1; }
+self=$(cd "$(dirname "$0")/.." && pwd -P)
+guard=0
+if [ "$(cd "$root" && pwd -P)" = "$self" ]; then guard=1; fi
+: > "$work/private"
+if [ -r "$self/private-glossaries.txt" ]; then
+  grep -v -e '^#' -e '^[[:space:]]*$' "$self/private-glossaries.txt" > "$work/private.raw" || true
+  while read -r p extra; do
+    printf '%s' "$p" | grep -Eq "$name_re" || { echo "export: private-glossaries.txt の名が合わない: $p" >&2; exit 1; }
+    [ -z "$extra" ] || { echo "export: private-glossaries.txt の行の欄が多い: $p" >&2; exit 1; }
+    printf '%s\n' "$p" >> "$work/private"
+  done < "$work/private.raw"
+fi
+
+# 書き出さない用語集の項の名（<用語集>.<name> の形）が、これから書く写しに出ていれば並べて 1 で終わる。
+leak_check() {
+  g=$1
+  while read -r p; do
+    hits=$(jq -r --arg p "$p" '
+      .[] | select([.displayName, .description, (.synonyms | join(" "))] | join(" ")
+        | test("(^|[^A-Za-z0-9-])" + $p + "\\.[a-z0-9]")) | "  " + .fullyQualifiedName' "$work/out/terms/$g.json")
+    if [ -n "$hits" ]; then
+      echo "export: 用語集 $g の項に、書き出さない用語集 $p の項の名（$p.<name>）が出ている。この repo は公開なので書かない:" >&2
+      printf '%s\n' "$hits" >&2
+      exit 1
+    fi
+  done < "$work/private"
+}
 
 # token を、curl の設定の file（mode 600）にだけ書く。curl へは -K で渡すので、引数に載らない。
 make_auth() {
@@ -199,6 +236,14 @@ watch_links() {
 [ -z "$from" ] && make_auth
 status=0
 grep -v -e '^#' -e '^[[:space:]]*$' "$root/glossaries.txt" > "$work/list"
+if [ "$guard" -eq 1 ]; then
+  while read -r g _; do
+    if grep -Fqx "$g" "$work/private"; then
+      echo "export: $g は書き出さない用語集（private-glossaries.txt）。この repo の glossaries.txt に書かない（使う側の repo が GLOSSARY_ROOT で直に書き出す。docs/src/terms.md）" >&2
+      exit 1
+    fi
+  done < "$work/list"
+fi
 while read -r g book extra; do
   printf '%s' "$g" | grep -Eq "$name_re" || { echo "export: glossaries.txt の名が合わない: $g" >&2; exit 1; }
   [ -z "$extra" ] || { echo "export: glossaries.txt の行の欄が多い: $g" >&2; exit 1; }
@@ -209,6 +254,7 @@ while read -r g book extra; do
   fetch "$g"
   check_terms "$g"
   build "$g" "$book"
+  if [ "$guard" -eq 1 ]; then leak_check "$g"; fi
   watch_links "$g"
   stale "$g" > "$work/stale"
   if [ "$mode" = check ]; then
