@@ -31,11 +31,16 @@
 # - 見張り（stderr に並べる。落とさない）: OpenMetadata で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
 #   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1・localhost の先と、断片の無い項を指す #<name>）。
 # - 書き出さない用語集の守り（この repo は公開。private-glossaries.txt に名を書いた用語集は、この repo に書き出さない）。
-#   書く先がこの script の repo（GLOSSARY_ROOT が無い・この repo を指している。path は symlink を解いて比べる）の時:
+#   書く先が公開の repo の木の時。path は symlink を解いて比べ、次のどれかなら、そう見る:
+#     この script の repo か、その中の folder（GLOSSARY_ROOT が無い・この repo やその中を指している）。
+#     書く先から上へたどって、private-glossaries.txt を持つ folder が在る（この repo の別の clone・worktree と、その中）。
+#       その時は、その folder の一覧も合わせて読む。
+#   当てる時:
 #     glossaries.txt に、書き出さない用語集の名が在れば、何も書かずに 1 で終わる。
 #     写しに書く項（承認待ちも）の表示名・別名・説明に、書き出さない用語集の項の名（<用語集>.<name> の形。リンクの先も）が
 #     在れば、その用語集を書かずに 1 で終わる（--check も同じ）。
 #   書く先がほかの folder の時は当てない（使う側の repo が、自分の中に直に書き出す）。
+#   止めるのは項の名（<用語集>.<name>）の形だけ。表示名や文の写しは見ない（書かない、は決まり。docs/src/terms.md）。
 set -eu
 
 root=${GLOSSARY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -59,20 +64,38 @@ trap 'exit 1' INT TERM
 
 name_re='^[a-z0-9][a-z0-9-]*$'
 
-# 書き出さない用語集の守り。書く先が、この script の repo（公開の repo）かを、symlink を解いた path で比べる。
+# 書き出さない用語集の守り。書く先が公開の repo の木（この script の repo かその中・private-glossaries.txt を持つ folder かその中）かを、
+# symlink を解いた path で見る。一覧は、この script の repo の物と、書く先の側で見つけた物を合わせる。
 [ -d "$root" ] || { echo "export: 書く先の root が無い: $root" >&2; exit 1; }
 self=$(cd "$(dirname "$0")/.." && pwd -P)
+root_abs=$(cd "$root" && pwd -P)
 guard=0
-if [ "$(cd "$root" && pwd -P)" = "$self" ]; then guard=1; fi
+: > "$work/private.raw"
+add_private() {
+  if [ -r "$1/private-glossaries.txt" ]; then
+    grep -v -e '^#' -e '^[[:space:]]*$' "$1/private-glossaries.txt" >> "$work/private.raw" || true
+  fi
+}
+add_private "$self"
+case $root_abs/ in
+  "$self"/*) guard=1 ;;
+esac
+d=$root_abs
+while :; do
+  if [ -e "$d/private-glossaries.txt" ]; then
+    guard=1
+    if [ "$d" != "$self" ]; then add_private "$d"; fi
+    break
+  fi
+  if [ "$d" = / ]; then break; fi
+  d=$(dirname "$d")
+done
 : > "$work/private"
-if [ -r "$self/private-glossaries.txt" ]; then
-  grep -v -e '^#' -e '^[[:space:]]*$' "$self/private-glossaries.txt" > "$work/private.raw" || true
-  while read -r p extra; do
-    printf '%s' "$p" | grep -Eq "$name_re" || { echo "export: private-glossaries.txt の名が合わない: $p" >&2; exit 1; }
-    [ -z "$extra" ] || { echo "export: private-glossaries.txt の行の欄が多い: $p" >&2; exit 1; }
-    printf '%s\n' "$p" >> "$work/private"
-  done < "$work/private.raw"
-fi
+while read -r p extra; do
+  printf '%s' "$p" | grep -Eq "$name_re" || { echo "export: private-glossaries.txt の名が合わない: $p" >&2; exit 1; }
+  [ -z "$extra" ] || { echo "export: private-glossaries.txt の行の欄が多い: $p" >&2; exit 1; }
+  printf '%s\n' "$p" >> "$work/private"
+done < "$work/private.raw"
 
 # 書き出さない用語集の項の名（<用語集>.<name> の形）が、これから書く写しに出ていれば並べて 1 で終わる。
 leak_check() {
@@ -82,7 +105,7 @@ leak_check() {
       .[] | select([.displayName, .description, (.synonyms | join(" "))] | join(" ")
         | test("(^|[^A-Za-z0-9-])" + $p + "\\.[a-z0-9]")) | "  " + .fullyQualifiedName' "$work/out/terms/$g.json")
     if [ -n "$hits" ]; then
-      echo "export: 用語集 $g の項に、書き出さない用語集 $p の項の名（$p.<name>）が出ている。この repo は公開なので書かない:" >&2
+      echo "export: 用語集 $g の項に、書き出さない用語集 $p の項の名（$p.<name>）が出ている。この repo は公開なので書かない（項の名でない字（file の名など）なら、説明を言い換える）:" >&2
       printf '%s\n' "$hits" >&2
       exit 1
     fi

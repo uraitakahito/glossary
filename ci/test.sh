@@ -118,6 +118,23 @@ if (cd "$t/pub" && GLOSSARY_ROOT=. bin/export --from "$t/pubraw" > /dev/null 2>&
 ln -s "$t/pub" "$t/publink"
 if GLOSSARY_ROOT="$t/publink" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "GLOSSARY_ROOT が自分の repo（symlink）で通った"; fi
 [ ! -e "$t/pub/terms" ] || fail "自分の repo を指す GLOSSARY_ROOT で写しを書いた"
+# この repo の中の folder を指しても止まる
+mkdir -p "$t/pub/sub"
+echo hidden-app > "$t/pub/sub/glossaries.txt"
+if GLOSSARY_ROOT="$t/pub/sub" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "GLOSSARY_ROOT が自分の repo の中の folder で通った"; fi
+[ ! -e "$t/pub/sub/terms" ] || fail "自分の repo の中の folder に写しを書いた"
+# この repo の別の clone・worktree（private-glossaries.txt を持つ folder）と、その中を指しても止まる。一覧は書く先の物も読む
+mkdir -p "$t/pub2/sub"
+echo hidden-app > "$t/pub2/glossaries.txt"
+echo hidden-app > "$t/pub2/sub/glossaries.txt"
+echo hidden-app > "$t/pub2/private-glossaries.txt"
+if GLOSSARY_ROOT="$t/pub2" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "別の clone への書き出しが通った"; fi
+if GLOSSARY_ROOT="$t/pub2/sub" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "別の clone の中の folder への書き出しが通った"; fi
+printf '[{"name": "term-y", "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/other-app.json"
+echo other-app > "$t/pub2/glossaries.txt"
+echo other-app > "$t/pub2/private-glossaries.txt"
+if GLOSSARY_ROOT="$t/pub2" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "書く先の一覧だけに在る名を通した"; fi
+[ ! -e "$t/pub2/terms" ] || fail "別の clone に写しを書いた"
 # 書く先がほかの folder なら通る（使う側の repo が直に書き出す）
 echo hidden-app > "$t/priv/glossaries.txt"
 GLOSSARY_ROOT="$t/priv" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fail "ほかの folder への書き出しが落ちた"
