@@ -100,6 +100,75 @@ for bad in 'http://ex.test/castlist/glossary.html' 'https://ex.test/' 'https://e
   if GLOSSARY_ROOT="$t/badbook" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2>&1; then fail "本の頁の形を受けた: $bad"; fi
 done
 
+# export: 書き出さない用語集の守り。公開の repo に見立てた写し（$t/pub）の script で試す。用語集と項の名は作り物
+mkdir -p "$t/pub/bin" "$t/pubraw" "$t/priv"
+cp "$here/bin/export" "$t/pub/bin/export"
+echo hidden-app > "$t/pub/private-glossaries.txt"
+printf 'castlist\nhidden-app\n' > "$t/pub/glossaries.txt"
+cp "$here/ci/testdata/raw/castlist.json" "$t/pubraw/castlist.json"
+printf '[{"name": "term-x", "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/hidden-app.json"
+# 一覧の名を glossaries.txt に書くと、何も書かずに 1（前の行の用語集も書かない）
+if "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2> "$t/pub.err"; then fail "書き出さない用語集を公開の repo に書いた"; fi
+grep -q '^export: hidden-app は書き出さない用語集' "$t/pub.err" || fail "書き出さない用語集の訳が出ない"
+[ ! -e "$t/pub/terms" ] || fail "書き出さない用語集で止まる前に写しを書いた"
+if "$t/pub/bin/export" --check --from "$t/pubraw" > /dev/null 2>&1; then fail "--check が書き出さない用語集を通した"; fi
+# GLOSSARY_ROOT がこの repo そのものを指しても止まる（絶対の path・相対の path・symlink）
+if GLOSSARY_ROOT="$t/pub" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "GLOSSARY_ROOT が自分の repo（絶対）で通った"; fi
+if (cd "$t/pub" && GLOSSARY_ROOT=. bin/export --from "$t/pubraw" > /dev/null 2>&1); then fail "GLOSSARY_ROOT が自分の repo（相対）で通った"; fi
+ln -s "$t/pub" "$t/publink"
+if GLOSSARY_ROOT="$t/publink" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "GLOSSARY_ROOT が自分の repo（symlink）で通った"; fi
+[ ! -e "$t/pub/terms" ] || fail "自分の repo を指す GLOSSARY_ROOT で写しを書いた"
+# この repo の中の folder を指しても止まる
+mkdir -p "$t/pub/sub"
+echo hidden-app > "$t/pub/sub/glossaries.txt"
+if GLOSSARY_ROOT="$t/pub/sub" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "GLOSSARY_ROOT が自分の repo の中の folder で通った"; fi
+[ ! -e "$t/pub/sub/terms" ] || fail "自分の repo の中の folder に写しを書いた"
+# この repo の別の clone・worktree（private-glossaries.txt を持つ folder）と、その中を指しても止まる。一覧は書く先の物も読む
+mkdir -p "$t/pub2/sub"
+echo hidden-app > "$t/pub2/glossaries.txt"
+echo hidden-app > "$t/pub2/sub/glossaries.txt"
+echo hidden-app > "$t/pub2/private-glossaries.txt"
+if GLOSSARY_ROOT="$t/pub2" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "別の clone への書き出しが通った"; fi
+if GLOSSARY_ROOT="$t/pub2/sub" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "別の clone の中の folder への書き出しが通った"; fi
+printf '[{"name": "term-y", "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/other-app.json"
+echo other-app > "$t/pub2/glossaries.txt"
+echo other-app > "$t/pub2/private-glossaries.txt"
+if GLOSSARY_ROOT="$t/pub2" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "書く先の一覧だけに在る名を通した"; fi
+[ ! -e "$t/pub2/terms" ] || fail "別の clone に写しを書いた"
+# 書く先がほかの folder なら通る（使う側の repo が直に書き出す）
+echo hidden-app > "$t/priv/glossaries.txt"
+GLOSSARY_ROOT="$t/priv" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fail "ほかの folder への書き出しが落ちた"
+[ -e "$t/priv/dist/hidden-app/term-x.md" ] || fail "ほかの folder に断片が無い"
+[ ! -e "$t/pub/terms" ] || fail "ほかの folder への書き出しで、公開の repo に書いた"
+# 公開の用語集の項（承認待ちも）に、書き出さない用語集の項の名が出ていれば、その用語集を書かずに 1（リンクの先・説明の字・別名・表示名）
+echo castlist > "$t/pub/glossaries.txt"
+for leak in \
+  '{"name": "term-a", "entityStatus": "In Review", "version": 0.1, "description": "[x](/glossary/hidden-app.term-x) を見る"}' \
+  '{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "hidden-app.term-x と同じ"}' \
+  '{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "d", "synonyms": ["hidden-app.term-x"]}' \
+  '{"name": "term-a", "displayName": "hidden-app.term-x", "entityStatus": "Approved", "version": 0.1, "description": "d"}'; do
+  printf '[%s]\n' "$leak" > "$t/pubraw/castlist.json"
+  if "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2> "$t/pub.err"; then fail "書き出さない用語集の項の名を公開の写しに書いた: $leak"; fi
+  grep -q '書き出さない用語集 hidden-app の項の名' "$t/pub.err" || fail "項の名の訳が出ない: $leak"
+  grep -qx '  castlist.term-a' "$t/pub.err" || fail "項の名が出た項を並べない: $leak"
+  [ ! -e "$t/pub/terms" ] || fail "項の名が出た用語集の写しを書いた: $leak"
+done
+# 当たらない形: 用語集の名だけ・ほかの語の一部・文の終わりの点
+printf '[{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "hidden-app のこと。my-hidden-app.x は別物。URL は hidden-app. で終わる"}]\n' > "$t/pubraw/castlist.json"
+"$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fail "書き出さない用語集の名だけの文で止まった"
+[ -e "$t/pub/dist/castlist/term-a.md" ] || fail "守りを通った断片が無い"
+# 一覧の file が無ければ、守りは何も止めない（今の書き出しのまま）。一覧の行が合わなければ止まる
+rm "$t/pub/private-glossaries.txt"
+printf '[{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "hidden-app.term-x"}]\n' > "$t/pubraw/castlist.json"
+"$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fail "一覧の無い repo で止まった"
+echo 'Bad Name' > "$t/pub/private-glossaries.txt"
+if "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "一覧の合わない名を受けた"; fi
+# この repo の一覧と glossaries.txt: 書き出さない用語集が glossaries.txt に無い
+while read -r p _; do
+  case $p in '' | \#*) continue ;; esac
+  if grep -v '^#' "$here/glossaries.txt" | grep -q "^$p\([[:space:]]\|\$\)"; then fail "glossaries.txt に、書き出さない用語集が在る: $p"; fi
+done < "$here/private-glossaries.txt"
+
 # check-fragments: file の名と頭の行の項が違う・folder が無い
 mkdir -p "$t/swap"
 cp "$t/repo/dist/castlist/term-a.md" "$t/swap/castlist.other.md"

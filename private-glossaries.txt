@@ -1,0 +1,3 @@
+# この repo（公開）に書き出さない用語集（1 行に名を 1 つ）。bin/export は、この名を glossaries.txt に見つけるか、
+# この用語集の項の名（<用語集>.<name>）が書き出す写しに出ていれば、書かずに 1 で終わる（docs/src/terms.md の「公開しない用語集」）。
+browserhive
