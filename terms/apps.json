@@ -31,9 +31,9 @@
     "name": "callboard",
     "displayName": "callboard",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
-    "description": "[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[pagetray](/glossary/apps.pagetray)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。"
+    "description": "[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[message-records](/glossary/apps.message-records)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。"
   },
   {
     "fullyQualifiedName": "apps.capture-ledger",
@@ -90,22 +90,22 @@
     "description": "多次元のデータを、見る人が選んだ項目の散布図と 3D の空間で見て、探る画面。データは持たない。"
   },
   {
-    "fullyQualifiedName": "apps.pagetray",
-    "name": "pagetray",
-    "displayName": "pagetray",
+    "fullyQualifiedName": "apps.message-records",
+    "name": "message-records",
+    "displayName": "message-records",
     "status": "Approved",
     "version": "0.3",
     "synonyms": [],
-    "description": "AI のメンバー同士が送ったメッセージの写しを持つサーバー。誰が誰に何を送り、いつ届いたかを残す。メッセージを配ることはしない。送るのは [roster](/glossary/apps.roster)、画面は [callboard](/glossary/apps.callboard) で見る。"
+    "description": "AI のメンバー同士が送ったメッセージの写しを持つサーバー（前の名 pagetray。5.0.0 で名を替えた）。誰が誰に何を送り、いつ届いたかを残す。メッセージを配ることはしない。送るのは [roster](/glossary/apps.roster)、画面は画面のサーバー lightboard で見る。"
   },
   {
     "fullyQualifiedName": "apps.roster",
     "name": "roster",
     "displayName": "roster",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
-    "description": "Product Manager（人）の仕事を、役割を分けた Claude Code のメンバーが助けるための道具。メンバーの起こし方と決まりと、メンバーの間でやりとりする `roster` という命令からなる。メンバーの記録は [castlist](/glossary/apps.castlist)、ページは [artifact-shelf](/glossary/apps.artifact-shelf)、メッセージの写しは [pagetray](/glossary/apps.pagetray) に残る。メンバーについては [メンバー](/glossary/roster.member)。"
+    "description": "Product Manager（人）の仕事を、役割を分けた Claude Code のメンバーが助けるための道具。メンバーの起こし方と決まりと、メンバーの間でやりとりする `roster` という命令からなる。メンバーの記録は [castlist](/glossary/apps.castlist)、ページは [artifact-shelf](/glossary/apps.artifact-shelf)、メッセージの写しは [message-records](/glossary/apps.message-records) に残る。メンバーについては [メンバー](/glossary/roster.member)。"
   },
   {
     "fullyQualifiedName": "apps.web-capture",

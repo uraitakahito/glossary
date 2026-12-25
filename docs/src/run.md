@@ -185,6 +185,29 @@ curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: applica
 
 2026-12-05 に、無効で login が 401・戻すと 200 になるのを確かめた。
 
+### 項を消す・戻す
+
+名を替えた・要らなくなった項は、admin の token で 1 つずつ消す（書く利用者 `glossary-writer` の役は消す操作を持たない）。**消すのは戻せる消し方（soft delete）だけ**にし、`hardDelete=true` は使わない。消した項は一覧と名での GET から消え、次の `bin/export` が断片を消す（[用語を書き出す](terms.md)）。
+
+消す前に、ほかの項の説明・関係から、その項へのリンク（`/glossary/<用語集>.<name>`）が無いのを見る（在れば、先にその項を直して承認を通す）。項の JSON の全部を控えの file に写しておく。
+
+```sh
+# admin の token で（login は POST /api/v1/users/login。password は base64）
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:8808/api/v1/glossaryTerms/name/<用語集>.<name>   # id を見る
+curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
+  'http://127.0.0.1:8808/api/v1/glossaryTerms/<id>?hardDelete=false&recursive=false'                       # 消す（戻せる）
+curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"id":"<id>"}' http://127.0.0.1:8808/api/v1/glossaryTerms/restore                                    # 戻す
+```
+
+- 消した項は、名での GET が 404 になり、`?include=deleted` を付けると `"deleted": true` で引ける（状態と版は消す前のまま）。2026-12-25 に、AI-110 で消した `apps.pagetray`（message-records に名を替えた前の項）で、読む bot の token で確かめた。
+- 戻す命令（`PUT /api/v1/glossaryTerms/restore`）は、OpenMetadata 2.1.1 の API の定義（`/swagger.json` の「Restore a soft deleted glossary term」。中身は `id` だけ）で確かめた。戻したことはまだ無い。
+- `recursive=false` は、子の項がある項を消さずに断る（この repo は子の項を受けないので、ふつうは当たらない）。
+
+### 承認の Task を読む
+
+承認の Task（項の承認待ち）は `GET /api/v1/tasks` で読む（`aboutEntity=<用語集>.<name>`・`statusGroup=open` などで絞れる。承認は上の門の 3 の `POST /api/v1/tasks/<id>/resolve`）。2.1.1 の API に `/api/v1/feed` は無く、`feed?type=Task` は 404 になる。読む bot の token では、Task は読めない（403。役が用語集と項だけを読む）ので、`pm` か admin で読む。2026-12-25 に API の定義と、読む bot の 403・`feed` の 404 を確かめた。
+
 ## 初めの確かめ（門）
 
 2026-12-05 の結果:
