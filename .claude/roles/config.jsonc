@@ -43,7 +43,7 @@
     },
   },
   "infra": {
-    // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動く担当と Product Manager が用語を読み書きするので、
+    // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動く担当と CEO が用語を読み書きするので、
     // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer 担当だけが打てる）。
     // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/ にもあるが、承認の Task と版の履歴は DB にだけある）。
     // container: openmetadata.box（server。127.0.0.1:8808 → 8585）・openmetadata-db.box（DB）・openmetadata-search.box（検索 engine）・
@@ -89,7 +89,7 @@
         "container v delete openmetadata-search-data*",
         "container v rm openmetadata-search-data*",
       ],
-      // host を起こし直した後などに止まっていれば、Product Manager が打つ roster setup が、この順に起こす（起こすだけ。作らない・版を上げない）。
+      // host を起こし直した後などに止まっていれば、CEO が打つ roster setup が、この順に起こす（起こすだけ。作らない・版を上げない）。
       // migrate は起こすたびに 1 度流れて終わる物で、同じ版で起こし直す時は要らないので入れない。
       "start": ["openmetadata-db.box", "openmetadata-search.box", "openmetadata.box"],
       // 前の物が受け付けるまで待ってから、次を起こす（path 無しは TCP でつながるか、有りは GET が 200 か。port は container の中の物で、host には出していない）。

@@ -7,7 +7,7 @@
 - この repo の `.claude/roles/config.jsonc` の `mcp.openmetadata` が宣言。ai の config の `folders` に `../glossary` があるので、roster が席を起こすたびに、Claude Code に `--mcp-config` で渡す（roster の docs の設定のページの「担当の席に渡す MCP の server」）。
 - token は `bin/om-mcp-headers`（Claude Code の headersHelper）が、つなぐ時に `~/.config/glossary/openmetadata-reader-token`（読むだけの bot `glossary-reader` の JWT。mode 600）から読み、header にして渡す。値は repo・設定・会話・命令の引数に出ない。
 - 書く道具（`create_entity`・`patch_entity`・`create_lineage`・`create_test_case`）は、宣言の `deny` で止める。席の道具の一覧に出ない。server の側でも、つなぐのは読むだけの bot（役 `GlossaryReader`）なので、書くと 403（[立て方](run.md)の「利用者と bot」）。守りは、この 2 重。
-- 承認（Task を通す）の道具は MCP に無い。承認は今のとおり Product Manager が画面でする。
+- 承認（Task を通す）の道具は MCP に無い。承認は今のとおり CEO が画面でする。
 
 ## 使う
 
@@ -42,7 +42,7 @@ TPM 担当が `roster assign <Key> … --mcp openmetadata-write` で許した席
 3. 承認に回ったのを見る: 1〜2 分後に、手順 1 と同じ道具で `entityStatus` が `In Review` になったのを見てから、「承認に回した」と報告する。2 分待っても `Approved` のままなら、TPM 担当に知らせる（承認を飛ばしたおそれ）。
 
 - 説明は承認の前にすぐ替わる（版の履歴に残る）。docs への書き出し（`bin/export`）は Approved の項しか断片にしないので、承認まで docs は前の文のまま。
-- **間違えて書いた時**: 前の文（`terms/<用語集>.json` の `description`、か REST の `GET /api/v1/glossaryTerms/<id>/versions/<版>`）で、もう 1 度 `patch_entity` する。その直しも承認に回るので、Product Manager は戻した方を承認する。
+- **間違えて書いた時**: 前の文（`terms/<用語集>.json` の `description`、か REST の `GET /api/v1/glossaryTerms/<id>/versions/<版>`）で、もう 1 度 `patch_entity` する。その直しも承認に回るので、CEO は戻した方を承認する。
 
 ## つながらない時
 
@@ -54,7 +54,7 @@ TPM 担当が `roster assign <Key> … --mcp openmetadata-write` で許した席
 | `token の形が合わない` | file に JWT だけを 1 行で書き直す（空白・改行の `\r` を入れない） | DevOps Engineer 担当 |
 | `… が 401 を返しました` | token が違う・取り消された。bot `glossary-reader` の token を作り直して file に置く | DevOps Engineer 担当 |
 | `… に届きません`・`答えません` | OpenMetadata が止まっている（[立て方](run.md)の「8808 が応えない時」） | DevOps Engineer 担当（TPM に相談） |
-| `headersHelper の file がありません` | この repo の clone が ai の config の `folders` の場所に無い | Product Manager |
+| `headersHelper の file がありません` | この repo の clone が ai の config の `folders` の場所に無い | CEO |
 | `om-mcp-write-headers: 書く利用者で login できない` | 書く利用者が無効にされているか、password が違う | DevOps Engineer 担当 |
 | `om-mcp-write-headers: PAT を作れない` | 書く利用者の役か OpenMetadata の設定 | DevOps Engineer 担当 |
 

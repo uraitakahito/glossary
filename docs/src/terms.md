@@ -14,7 +14,7 @@ OpenMetadata（承認済みの項）
 
 ## 書き出す（この repo）
 
-用語を OpenMetadata で足す・直して、reviewer（Product Manager）が承認した後に:
+用語を OpenMetadata で足す・直して、reviewer（CEO）が承認した後に:
 
 1. `bin/export` を打つ（OpenMetadata を読み、`terms/` と `dist/` を書き直す）。書き出す用語集は `glossaries.txt`（1 行に `<用語集>` か `<用語集> <本の頁の URL>`。下の「説明の中のリンク」）。
 2. 差を見て PR を出す。写し `terms/<用語集>.json` の差が、OpenMetadata で変わった物。
