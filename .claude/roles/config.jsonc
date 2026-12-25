@@ -1,4 +1,4 @@
-// この repo（とその上の folder）で、roster で担当を起こしたときの設定。書いていない欄は既定のまま。
+// この repo（とその上の folder）で、roster でメンバーを起こしたときの設定。書いていない欄は既定のまま。
 {
   // roster push が、push の前に流す確かめ（書き方は roster の docs-site の設定のページの「push の前の確かめ」）。
   "push": {
@@ -17,8 +17,8 @@
       },
     ],
   },
-  // 担当の席に渡す MCP の server（書き方は roster の docs-site の設定のページの「担当の席に渡す MCP の server」）。
-  // roster が席を起こすたびに --mcp-config で渡し、deny を guard の settings の permissions.deny に足す。使い方は docs/src/mcp.md。
+  // メンバーに渡す MCP の server（書き方は roster の docs-site の設定のページの「メンバーに渡す MCP の server」）。
+  // roster がメンバーを起こすたびに --mcp-config で渡し、deny を guard の settings の permissions.deny に足す。使い方は docs/src/mcp.md。
   "mcp": {
     // 用語集の正本 OpenMetadata の組み込みの MCP（2.1.1 は既定で有効）。読むだけの bot の token でつなぐ（bin/om-mcp-headers が file から読む）。
     // deny は、tools/list で readOnlyHint が false の道具（2.1.1 の 4 つ）。版を上げたら見直す（docs/src/run.md の「止める・起こし直す」）。
@@ -29,10 +29,10 @@
       "doc": "docs/src/mcp.md",
     },
     // 書く側: 書く利用者 glossary-writer の PAT（期限 1 時間）でつなぐ。bin/om-mcp-write-headers が控えを使い回し、期限が近いか OpenMetadata が断れば（401）作り直す。
-    // optIn: TPM 担当が roster assign --mcp openmetadata-write で許した席（用語を直す課題の席）にだけ渡す。
-    // glossary-writer は使わない間は無効なので、つながるのは DevOps Engineer 担当が戻した間だけ（run.md の「書く利用者を無効にする・戻す」）。
-    // 直すだけ: 項を作る create_entity も止める（作る時に reviewers に自分を書くと、承認を飛ばせた。台帳 #1052）。直した項は pm の承認に回る（In Review）。
-    // protect: 書く利用者の秘密を、どの席の Bash・Read からも止める（DevOps Engineer 担当の Bash は通す。字を替えれば回れる守り）。
+    // optIn: TPM メンバーが roster assign --mcp openmetadata-write で許したメンバー（用語を直す課題のメンバー）にだけ渡す。
+    // glossary-writer は使わない間は無効なので、つながるのは DevOps Engineer メンバーが戻した間だけ（run.md の「書く利用者を無効にする・戻す」）。
+    // 直すだけ: 項を作る create_entity も止める（作る時に reviewers に自分を書くと、承認を飛ばせた。台帳 #1052）。直した項は ceo の承認に回る（In Review）。
+    // protect: 書く利用者の秘密を、どのメンバーの Bash・Read からも止める（DevOps Engineer メンバーの Bash は通す。字を替えれば回れる守り）。
     "openmetadata-write": {
       "url": "http://127.0.0.1:8808/mcp",
       "headersHelper": "bin/om-mcp-write-headers",
@@ -43,12 +43,12 @@
     },
   },
   "infra": {
-    // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動く担当と CEO が用語を読み書きするので、
-    // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer 担当だけが打てる）。
+    // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動くメンバーと CEO が用語を読み書きするので、
+    // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer メンバーだけが打てる）。
     // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/ にもあるが、承認の Task と版の履歴は DB にだけある）。
     // container: openmetadata.box（server。127.0.0.1:8808 → 8585）・openmetadata-db.box（DB）・openmetadata-search.box（検索 engine）・
     // openmetadata-migrate.box（起こすたびに 1 度流れて終わる migrate）。network は default（2026-12-05 に自前の network openmetadata から移した。#993）。volume は openmetadata-db-data-v1・openmetadata-search-data-v1。
-    // 名は DevOps Engineer 担当が立てる時に替えてよい（替えたら、ここも同じ PR で直す）。
+    // 名は DevOps Engineer メンバーが立てる時に替えてよい（替えたら、ここも同じ PR で直す）。
     // roster の guard の当て方は roster の docs-site の設定のページの「環境の手続き」（末尾の * は前方一致。
     // 名を宣言した container と volume を的にする命令は、ここに無い動詞でも止まる。読むだけの logs・inspect・stats・ls は通る）。
     "openmetadata": {

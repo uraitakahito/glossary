@@ -1,11 +1,11 @@
 #!/bin/sh
 # Claude Code の MCP の headersHelper（書く側）: 書く利用者 glossary-writer の Personal Access Token（PAT。期限 1 時間）で header の JSON を出す（docs/src/mcp.md）。
-# roster が、TPM 担当が roster assign --mcp openmetadata-write で許した席にだけ渡す（.claude/roles/config.jsonc の mcp.openmetadata-write）。
+# roster が、TPM メンバーが roster assign --mcp openmetadata-write で許したメンバーにだけ渡す（.claude/roles/config.jsonc の mcp.openmetadata-write）。
 #
 # 手元の PAT の file が無いか、期限まで 10 分を切っているか、OpenMetadata が断れば（401）、password の file で login して PAT を作り直し、前の PAT は取り消す。
 # 値（password・login の token・PAT）は file と、curl に -K・-d @ で渡す一時の file にだけ置き、引数・stderr・log に出さない。stdout にだけ header を出す。
 #
-# 読む・書く file（repo の外。mode 600。roster の protect で席の Bash・Read からは止める）:
+# 読む・書く file（repo の外。mode 600。roster の protect でメンバーの Bash・Read からは止める）:
 #   GLOSSARY_OM_WRITER_PASSWORD_FILE  既定 ~/.config/glossary/openmetadata-writer-password（書く利用者の password。期限なし）
 #   GLOSSARY_OM_WRITER_PAT_FILE       既定 ~/.config/glossary/openmetadata-writer-pat（PAT と期限と id の JSON。この script が書く）
 #   GLOSSARY_OM_URL                   既定 http://127.0.0.1:8808
@@ -44,14 +44,14 @@ reuse && exit 0
 [ -r "$pw_file" ] || die "書く利用者の password の file が読めない: ${pw_file}"
 umask 077
 work=$(mktemp -d)
-# 作り直しは 1 つずつ（許した席が同じ時につなぐと、後の方が、作ったばかりの PAT を「前の PAT」として取り消しうる）。錠は 10 秒まで待つ。
+# 作り直しは 1 つずつ（許したメンバーが同じ時につなぐと、後の方が、作ったばかりの PAT を「前の PAT」として取り消しうる）。錠は 10 秒まで待つ。
 lock="$pat_file.lock"
 n=0
 until mkdir "$lock" 2> /dev/null; do
-  # 1 分より古い錠は、落ちた作り直しの残り（席は guard で消せないので、ここで消す）。
+  # 1 分より古い錠は、落ちた作り直しの残り（メンバーは guard で消せないので、ここで消す）。
   if [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2> /dev/null)" ]; then rmdir "$lock" 2> /dev/null || true; continue; fi
   n=$((n + 1))
-  [ "$n" -lt 50 ] || die "PAT の file の錠が外れない: ${lock}（1 分たっても外れなければ、DevOps Engineer 担当が消す）"
+  [ "$n" -lt 50 ] || die "PAT の file の錠が外れない: ${lock}（1 分たっても外れなければ、DevOps Engineer メンバーが消す）"
   sleep 0.2
 done
 trap 'rm -rf "$work"; rmdir "$lock" 2> /dev/null || true' EXIT
@@ -71,7 +71,7 @@ printf '%s' "$jwt" | grep -Eq "$jwt_re" || die "書く利用者で login でき�
 # PAT を作る（期限 1 時間）
 printf '{"tokenName":"glossary-mcp-write","JWTTokenExpiry":"OneHour"}' > "$work/pat.req"
 curl -s -X PUT -K "$work/auth.cfg" -H 'Content-Type: application/json' -d @"$work/pat.req" -o "$work/pat.out" "$om/api/v1/users/security/token" || die "OpenMetadata（${om}）に届かない"
-# OpenMetadata 2.1.1 は PAT を鍵 jwtToken（小文字の j）に入れる（2026-12-05 に DevOps Engineer 担当が確かめた）。
+# OpenMetadata 2.1.1 は PAT を鍵 jwtToken（小文字の j）に入れる（2026-12-05 に DevOps Engineer メンバーが確かめた）。
 new_token=$(jq -r '.jwtToken // empty' "$work/pat.out" 2> /dev/null || true)
 printf '%s' "$new_token" | grep -Eq "$jwt_re" || die "PAT を作れない（$(jq -r '.code // "?"' "$work/pat.out" 2> /dev/null || echo '?')）"
 
