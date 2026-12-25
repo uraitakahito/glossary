@@ -4,4 +4,4 @@
 
 1. main の今の commit に tag を付け、`roster push --tag v<数>` で push する（tag の commit が origin/main に在る時だけ push する）。
 2. 出した tag は打ち直さない。直す時は次の数の tag にする。
-3. 使う側の repo の検査（`check-fragments.yml`）は、新しい tag があると警告を出す。使う側の担当が、その repo の都合で版を上げる。
+3. 使う側の repo の検査（`check-fragments.yml`）は、新しい tag があると警告を出す。使う側のメンバーが、その repo の都合で版を上げる。

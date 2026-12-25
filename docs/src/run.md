@@ -1,10 +1,10 @@
 # OpenMetadata を立てる
 
-用語集の正本 OpenMetadata を、手元の Mac の container で立てる。**立てる・止める・版を上げるのは DevOps Engineer 担当**（環境 `openmetadata`。手続きは「TPM に相談」）。起こす前に、負荷（load 50 の線）を TPM 担当に相談する。
+用語集の正本 OpenMetadata を、手元の Mac の container で立てる。**立てる・止める・版を上げるのは DevOps Engineer メンバー**（環境 `openmetadata`。手続きは「TPM に相談」）。起こす前に、負荷（load 50 の線）を TPM メンバーに相談する。
 
 立てる前に、ai の config の folders に `../glossary` が在るか（`roster start` に宣言の警告が出ないか）を見る。folders に無いうちは、この repo の環境の宣言を guard が読まず、止めない。
 
-2026-12-05 に DevOps Engineer 担当が下の命令で立て、門を通した（t-4c67 の段 B）。
+2026-12-05 に DevOps Engineer メンバーが下の命令で立て、門を通した（t-4c67 の段 B）。
 
 ## 構え
 
@@ -33,7 +33,8 @@
 | `openmetadata.env` | `FERNET_KEY`・`JWT_KEY_ID`（公式の既定の値から替えた） | server と migrate の `--env-file` |
 | `openmetadata-db.env` | `MYSQL_ROOT_PASSWORD` | DB の `--env-file` |
 | `openmetadata-admin-password` | 替えた admin の password | 管理の API・画面 |
-| `openmetadata-pm-password` | Product Manager の利用者 `pm` の password | 画面で承認する |
+| `openmetadata-ceo-password` | CEO の利用者 `ceo` の password | 画面で承認する |
+| `openmetadata-pm-password` | 前の reviewer の利用者 `pm` の password | 承認の履歴を見る時だけ |
 | `openmetadata-writer-password` | 書く利用者 `glossary-writer` の password | 用語を移す・足す時だけ |
 | `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | 断片の書き出し |
 
@@ -122,8 +123,9 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 | 名 | email（login に使う） | 種類 | 役 | 使う所 |
 |---|---|---|---|---|
 | `admin` | `admin@open-metadata.org` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
-| `pm` | `pm@open-metadata.org` | 利用者（Product Manager） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
-| `glossary-writer` | `glossary-writer@open-metadata.org` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossaryTerm` に Create・EditDescription・EditDisplayName、`glossary`・`glossaryTerm` に ViewAll。2026-12-05 に EditAll から絞った） | 用語を移す・足す・直す時だけ（戻した間。担当の席は MCP の書く口 `openmetadata-write` でも直す） |
+| `ceo` | `ceo@open-metadata.org` | 利用者（CEO） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
+| `pm` | `pm@open-metadata.org` | 利用者（前の役職名 Product Manager） | `DataConsumer` | 前の reviewer。承認の履歴（2026-12-25 まで）が、この名で残る。消さない |
+| `glossary-writer` | `glossary-writer@open-metadata.org` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossaryTerm` に Create・EditDescription・EditDisplayName、`glossary`・`glossaryTerm` に ViewAll。2026-12-05 に EditAll から絞った） | 用語を移す・足す・直す時だけ（戻した間。メンバーは MCP の書く口 `openmetadata-write` でも直す） |
 | `glossary-reader` | `glossary-reader@open-metadata.org`（bot なので login しない。token で読む） | bot | `GlossaryReader`（自前の役。policy `GlossaryReaderPolicy`: `glossary`・`glossaryTerm` に ViewAll だけ） | 断片の書き出し・MCP。token は期限なし。読むと 200、書くと 403 |
 
 login は `POST /api/v1/users/login` に `{"email": "<上の email>", "password": "<password を base64 にした物>"}` を送る。password を生のまま送ると 400 になる。`~/.config/glossary/` の password の file は終わりに改行があるので、落としてから base64 にする（改行ごと base64 にすると 401 になる）。書く利用者が無効の間（soft delete）も 401 になる。
@@ -170,7 +172,7 @@ curl -s -H "Authorization: Bearer $READER_TOKEN" $API/permissions/glossaryTerm/n
 
 ### 書く利用者を無効にする・戻す
 
-`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の CEO の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題の担当が【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。担当の席の MCP の書く口（`openmetadata-write`。[担当が MCP で用語を読む](mcp.md)）も、戻した間だけつながる。無効にすると前の PAT は効かなくなる（戻しても 401 のまま）が、`bin/om-mcp-write-headers` は、OpenMetadata が手元の PAT を断れば作り直すので、戻した後の 1 度目のつなぎから通る（2026-12-10 の t-zpjz・t-2gjz では、断られた PAT を期限まで返し続け、`/mcp` のつなぎ直しを 2 度頼んだ。t-kvkh で直した）。
+`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の CEO の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題のメンバーが【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。メンバーの MCP の書く口（`openmetadata-write`。[メンバーが MCP で用語を読む](mcp.md)）も、戻した間だけつながる。無効にすると前の PAT は効かなくなる（戻しても 401 のまま）が、`bin/om-mcp-write-headers` は、OpenMetadata が手元の PAT を断れば作り直すので、戻した後の 1 度目のつなぎから通る（2026-12-10 の t-zpjz・t-2gjz では、断られた PAT を期限まで返し続け、`/mcp` のつなぎ直しを 2 度頼んだ。t-kvkh で直した）。
 
 > [!WARNING]
 > **戻した間は、書く利用者で承認を飛ばせる道が 1 つ残る。**項を作る時の中身に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にする（作った人が reviewer なので自分で承認した扱い。役を絞っても、作る権限は reviewers の欄を見ない。2026-12-05。台帳 #1052）。だから MCP の書く口では項を作る `create_entity` を止め、戻す間はできるだけ短くする。REST で項を作る時は reviewers を書かない。workflow でこの自動の承認を外せるかは、別の課題で調べる。
@@ -205,7 +207,7 @@ curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: applica
 
 ### 承認の Task を読む
 
-承認の Task（項の承認待ち）は `GET /api/v1/tasks` で読む（`aboutEntity=<用語集>.<name>`・`statusGroup=open` などで絞れる。承認は下の「初めの確かめ（門）」の 3 の `POST /api/v1/tasks/<id>/resolve`）。2.1.1 の API に `/api/v1/feed` は無く、`feed?type=Task` は 404 になる。読む bot の token では、Task は読めない（403。役が用語集と項だけを読む）ので、`pm` か admin で読む。2026-12-25 に API の定義と、読む bot の 403・`feed` の 404 を確かめた。
+承認の Task（項の承認待ち）は `GET /api/v1/tasks` で読む（`aboutEntity=<用語集>.<name>`・`statusGroup=open` などで絞れる。承認は下の「初めの確かめ（門）」の 3 の `POST /api/v1/tasks/<id>/resolve`）。2.1.1 の API に `/api/v1/feed` は無く、`feed?type=Task` は 404 になる。読む bot の token では、Task は読めない（403。役が用語集と項だけを読む）ので、`ceo` か admin で読む。2026-12-25 に API の定義と、読む bot の 403・`feed` の 404 を確かめた。
 
 ## 初めの確かめ（門）
 
@@ -231,17 +233,17 @@ Airflow（ingestion）は足さなくてよい。
 | `openmetadata-db.box` | 0.90 GiB / 1 GiB |
 
 - 立てる間の load は 6 以下（pull・migrate とも）。
-- 検索 engine は上限に近い（heap 1 GB の外に、OS の file cache と JVM の外の memory を使う）。用語が数千を越える・画面の検索が遅い・container が落ちる（`container list` で stopped、log に `OutOfMemoryError` か kill の跡）時は、`-m 3G` と `ES_JAVA_OPTS=-Xms1536m -Xmx1536m` に上げる（heap は `-m` の半分ほどにとどめる）。DB も 1 GiB の上限近くなので、落ちる時は `-m 2G` にする。上げる時は TPM 担当に相談する（手続き「TPM に相談」）。
+- 検索 engine は上限に近い（heap 1 GB の外に、OS の file cache と JVM の外の memory を使う）。用語が数千を越える・画面の検索が遅い・container が落ちる（`container list` で stopped、log に `OutOfMemoryError` か kill の跡）時は、`-m 3G` と `ES_JAVA_OPTS=-Xms1536m -Xmx1536m` に上げる（heap は `-m` の半分ほどにとどめる）。DB も 1 GiB の上限近くなので、落ちる時は `-m 2G` にする。上げる時は TPM メンバーに相談する（手続き「TPM に相談」）。
 
 ## 止める・起こし直す
 
-止まった時（host を起こし直した後など）は、CEO が、自分の terminal で、TPM 担当を起こす folder（ai）に移って `roster setup` を打つ。止まっている物だけを、DB → 検索 → server の順に、前の物が答えるのを待って起こし、終わりに `http://127.0.0.1:8808/api/v1/system/health` が 200 を返すかを見る（宣言は `.claude/roles/config.jsonc` の `infra.openmetadata` の `start`・`ready`・`healthz`）。ほかのサービスの止まっている物も、一緒に起こす。
+止まった時（host を起こし直した後など）は、CEO が、自分の terminal で、TPM メンバーを起こす folder（ai）に移って `roster setup` を打つ。止まっている物だけを、DB → 検索 → server の順に、前の物が答えるのを待って起こし、終わりに `http://127.0.0.1:8808/api/v1/system/health` が 200 を返すかを見る（宣言は `.claude/roles/config.jsonc` の `infra.openmetadata` の `start`・`ready`・`healthz`）。ほかのサービスの止まっている物も、一緒に起こす。
 
-- 見るだけなら `roster setup --check`（どの担当も打てる）。止まっていれば「8. 設定が宣言した container（openmetadata）: 止まっている（起こす: …）」と出る。
+- 見るだけなら `roster setup --check`（どのメンバーも打てる）。止まっていれば「8. 設定が宣言した container（openmetadata）: 止まっている（起こす: …）」と出る。
 - 起こすだけで、作らない・版を上げない。container が無い時は、上の「起こす」で作る。
 - 「受け付けない: <名>」と出て止まったら、その container の log を見る。直した後にもう 1 度打つと、続きから起こす。
 
-DevOps Engineer 担当が、手入れで止めて起こし直す時は、次を打つ（`roster infra run openmetadata -- <命令>`）。
+DevOps Engineer メンバーが、手入れで止めて起こし直す時は、次を打つ（`roster infra run openmetadata -- <命令>`）。
 
 ```sh
 container stop openmetadata.box openmetadata-search.box openmetadata-db.box
@@ -252,7 +254,7 @@ container start openmetadata.box       # DB と検索が答えてから
 
 起こした後は「確かめる」をする。版を上げる時は、新しい image で migrate を流し直してから server を起こす。
 
-版を上げた後は、MCP の書く道具が、みな `.claude/roles/config.jsonc` の `mcp.openmetadata.deny` にあるかを見る（担当の席は、deny に書いた名の道具だけを止める。名が変わる・増えると止めが外れる。[担当が MCP で用語を読む](mcp.md)）。下の 1 行が出す名（`readOnlyHint` が `true` でない道具）が、みな deny にあればよい。足りなければ deny を直す PR を出す。
+版を上げた後は、MCP の書く道具が、みな `.claude/roles/config.jsonc` の `mcp.openmetadata.deny` にあるかを見る（メンバーは、deny に書いた名の道具だけを止める。名が変わる・増えると止めが外れる。[メンバーが MCP で用語を読む](mcp.md)）。下の 1 行が出す名（`readOnlyHint` が `true` でない道具）が、みな deny にあればよい。足りなければ deny を直す PR を出す。
 
 ```sh
 (umask 077; bin/om-mcp-headers | jq -r '"Authorization: " + .Authorization' > "$TMPDIR/om.hdr")
@@ -276,4 +278,4 @@ rm "$TMPDIR/om.hdr"
 
 4. 番地が返らない・bridge が無い時は、3 つを止めて、DB・検索・server の順に起こし直す（上の `stop` と `start`）。DB を起こすと bridge と DNS が戻る（#993 では、これで戻った）。volume は消さない（承認の履歴は DB にだけある）。
 5. 起こし直したら「確かめる」をし、用語集の項の状態（Approved など）が残っているかを見る。
-6. default の bridge が消えた時は、ほかのサービス（画面の lightboard・castlist など）も止まる。その時は TPM 担当に相談する（ほかの container も起こし直しが要る）。
+6. default の bridge が消えた時は、ほかのサービス（画面の lightboard・castlist など）も止まる。その時は TPM メンバーに相談する（ほかの container も起こし直しが要る）。
