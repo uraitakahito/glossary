@@ -4,9 +4,9 @@
     "name": "artifact-shelf",
     "displayName": "artifact-shelf",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
-    "description": "メンバーが置くページ（HTML）と file を持つ置き場のサーバー。画面は持たず、一覧は [callboard](/glossary/apps.callboard) で見る。ページを置くのは [roster](/glossary/apps.roster) のメンバー。"
+    "description": "メンバーが置くページ（HTML）と file を持つ置き場のサーバー。画面は持たず、一覧は [lightboard](/glossary/apps.lightboard) で見る。ページを置くのは [roster](/glossary/apps.roster) のメンバー。"
   },
   {
     "fullyQualifiedName": "apps.authzdesk",
@@ -31,9 +31,9 @@
     "name": "callboard",
     "displayName": "callboard",
     "status": "Approved",
-    "version": "0.6",
+    "version": "0.9",
     "synonyms": [],
-    "description": "[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[message-records](/glossary/apps.message-records)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。"
+    "description": "[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[message-records](/glossary/apps.message-records)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。2026-12-24 に [lightboard](/glossary/apps.lightboard) に替わり、今は動かしていない（repo と image は残す）。"
   },
   {
     "fullyQualifiedName": "apps.capture-ledger",
@@ -58,18 +58,18 @@
     "name": "castlist",
     "displayName": "castlist",
     "status": "Approved",
-    "version": "0.6",
+    "version": "0.9",
     "synonyms": [],
-    "description": "AI と人の作業の記録（[セッション](/glossary/castlist.session)）を持つサーバー。誰がいつ始めて終えたか、誰が誰を起こしたか、使ったトークンの量を残し、画面と検索のための値を返す。画面は [callboard](/glossary/apps.callboard) と [heptascope](/glossary/apps.heptascope) で見る。"
+    "description": "AI と人の作業の記録（[セッション](/glossary/castlist.session)）を持つサーバー。誰がいつ始めて終えたか、誰が誰を起こしたか、使ったトークンの量を残し、画面と検索のための値を返す。画面は [lightboard](/glossary/apps.lightboard) と [heptascope](/glossary/apps.heptascope) で見る。"
   },
   {
     "fullyQualifiedName": "apps.four-keys",
     "name": "four-keys",
     "displayName": "four-keys",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
-    "description": "開発の速さと安定を表す 4 つの数（Four Keys）を、repo ごと・週ごとに数えて残すサーバーと命令。画面は持たず、[callboard](/glossary/apps.callboard) で見る。"
+    "description": "開発の速さと安定を表す 4 つの数（Four Keys）を、repo ごと・週ごとに数えて残すサーバーと命令。画面は持たず、[lightboard](/glossary/apps.lightboard) で見る。"
   },
   {
     "fullyQualifiedName": "apps.glossary",
@@ -90,13 +90,22 @@
     "description": "多次元のデータを、見る人が選んだ項目の散布図と 3D の空間で見て、探る画面。データは持たない。"
   },
   {
+    "fullyQualifiedName": "apps.lightboard",
+    "name": "lightboard",
+    "displayName": "lightboard",
+    "status": "Approved",
+    "version": "0.3",
+    "synonyms": [],
+    "description": "AI のメンバーの仕事の記録を、ブラウザで見る画面のサーバー。データは持たず、[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[message-records](/glossary/apps.message-records)・[four-keys](/glossary/apps.four-keys) などから読んで見せる。前の [callboard](/glossary/apps.callboard) を作り直した物。"
+  },
+  {
     "fullyQualifiedName": "apps.message-records",
     "name": "message-records",
     "displayName": "message-records",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.6",
     "synonyms": [],
-    "description": "AI のメンバー同士が送ったメッセージの写しを持つサーバー（前の名 pagetray。5.0.0 で名を替えた）。誰が誰に何を送り、いつ届いたかを残す。メッセージを配ることはしない。送るのは [roster](/glossary/apps.roster)、画面は画面のサーバー lightboard で見る。"
+    "description": "AI のメンバー同士が送ったメッセージの写しを持つサーバー（前の名 pagetray。5.0.0 で名を替えた）。誰が誰に何を送り、いつ届いたかを残す。メッセージを配ることはしない。送るのは [roster](/glossary/apps.roster)、画面は [lightboard](/glossary/apps.lightboard) で見る。"
   },
   {
     "fullyQualifiedName": "apps.roster",

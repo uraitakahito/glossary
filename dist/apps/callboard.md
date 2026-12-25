@@ -1,4 +1,4 @@
-<!-- glossary: apps.callboard 版 0.6 sha256:846cbd0478b1（書き出した物。直すのは OpenMetadata で） -->
+<!-- glossary: apps.callboard 版 0.9 sha256:15e67bb496b9（書き出した物。直すのは OpenMetadata で） -->
 ## callboard {#callboard}
 
-[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[message-records](/glossary/apps.message-records)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。
+[castlist](/glossary/apps.castlist)・[artifact-shelf](/glossary/apps.artifact-shelf)・[message-records](/glossary/apps.message-records)・[four-keys](/glossary/apps.four-keys) の画面をまとめて見せるサーバー。データは持たない。2026-12-24 に [lightboard](/glossary/apps.lightboard) に替わり、今は動かしていない（repo と image は残す）。
