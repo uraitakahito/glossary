@@ -5,15 +5,20 @@
     "checks": [
       {
         "name": "shellcheck",
-        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/om-mcp-headers", "bin/om-mcp-write-headers", "ci/test.sh", "ci/testdata/om/curl", "ci/testdata/omw/curl"],
+        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/om-mcp-headers", "bin/om-mcp-write-headers", "ci/test.sh", "ci/docs-build.sh", "ci/test-docs-build.sh", "ci/testdata/om/curl", "ci/testdata/omw/curl"],
       },
       {
         "name": "test",
         "run": ["ci/test.sh"],
       },
       {
+        // mdbook は include の先が無くても exit 0 なので、ERROR・WARN の行が出たら落とす script で作る（docs.yml と同じ）。
         "name": "docs-build",
-        "run": ["mdbook", "build", "docs"],
+        "run": ["ci/docs-build.sh"],
+      },
+      {
+        "name": "test-docs-build",
+        "run": ["ci/test-docs-build.sh", "--with-mdbook"],
       },
     ],
   },

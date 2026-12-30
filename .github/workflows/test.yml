@@ -1,6 +1,6 @@
 name: test
 
-# bin/ の script の試験（ci/test.sh。OpenMetadata と GitHub は読まない）と shellcheck、dist の断片が頭の行と合うか。
+# bin/ の script の試験（ci/test.sh。OpenMetadata と GitHub は読まない）と、本の作りの検査の試験（ci/test-docs-build.sh）と shellcheck、dist の断片が頭の行と合うか。
 
 on:
   push:
@@ -17,9 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck bin/export bin/check-fragments bin/pull bin/om-mcp-headers bin/om-mcp-write-headers ci/test.sh ci/testdata/om/curl ci/testdata/omw/curl
+        run: shellcheck bin/export bin/check-fragments bin/pull bin/om-mcp-headers bin/om-mcp-write-headers ci/test.sh ci/docs-build.sh ci/test-docs-build.sh ci/testdata/om/curl ci/testdata/omw/curl
       - name: 試験
         run: ci/test.sh
+      # 本の作りの検査（ci/docs-build.sh。docs.yml が使う）の試験。偽の mdbook で、ERROR・WARN の行と exit を見る。
+      - name: 本の作りの検査の試験
+        run: ci/test-docs-build.sh
       - name: dist の断片が書き出した物のままか
         run: |
           for d in dist/*/; do
