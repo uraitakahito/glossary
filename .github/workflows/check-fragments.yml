@@ -1,7 +1,7 @@
 name: check-fragments
 
-# 使う側の repo の CI が呼ぶ（workflow_call）。使う側の一覧（既定 docs/glossary.json）の版の glossary を取り、
-# 引いた断片が、その版の dist と同じか・手で直していないかを見る。新しい版があれば警告を出す（落とさない）。
+# 使う側の repo の CI が呼ぶ（workflow_call）。使う側の一覧（既定 docs/glossary.json）のバージョンの glossary を取り、
+# 引いた断片が、そのバージョンの dist と同じか・手で直していないかを見る。新しいバージョンがあれば警告を出す（落とさない）。
 #
 # 呼び方（使う側の .github/workflows/*.yml）:
 #   jobs:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: 一覧の版と folder を読む
+      - name: 一覧のバージョンと folder を読む
         id: list
         env:
           LIST: ${{ inputs.list }}
@@ -47,7 +47,7 @@ jobs:
           path: .glossary
           fetch-depth: 0
           persist-credentials: false
-      - name: 断片が版の dist と同じか
+      - name: 断片がバージョンの dist と同じか
         env:
           DIR: ${{ steps.list.outputs.dir }}
         run: .glossary/bin/check-fragments "$DIR" .glossary/dist
@@ -65,11 +65,11 @@ jobs:
             [ -e "$DIR/$fqn.md" ] || { echo "::error::$fqn が引いてない（glossary の bin/pull を打つ）"; status=1; }
           done < "$RUNNER_TEMP/terms"
           exit "$status"
-      - name: 新しい版があれば知らせる
+      - name: 新しいバージョンがあれば知らせる
         env:
           VERSION: ${{ steps.list.outputs.version }}
         run: |
           latest=$(git -C .glossary tag --list 'v*' --sort=-version:refname | head -n 1)
           if [ -n "$latest" ] && [ "$latest" != "$VERSION" ]; then
-            echo "::warning::glossary に新しい版 $latest がある（今は $VERSION）"
+            echo "::warning::glossary に新しいバージョン $latest がある（今は $VERSION）"
           fi

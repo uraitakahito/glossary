@@ -15,21 +15,21 @@
 
 | したいこと | 道具 | 例 |
 |---|---|---|
-| 項を読む（表示名・説明・別名・版。1 度に 10 まで） | `get_term` | `terms: ["castlist.api-request"]`（無い項は `notFound` に返る） |
+| 項を読む（表示名・説明・別名・バージョン。1 度に 10 まで） | `get_term` | `terms: ["castlist.api-request"]`（無い項は `notFound` に返る） |
 | 用語集の項を名の順に並べる | `search_terms` | `glossary: "castlist"` |
 | 名・表示名・別名・説明から探す | `search_terms` | `q: "トークン"`（`glossary` で絞れる） |
 | 提案を見る（承認待ち・決めの付いた物） | `list_proposals` | `glossary: "castlist"`・`status: "pending"` |
 
-- 読む口が返すのは、承認された今の版だけ。承認待ちの直しは `list_proposals` で見る。
+- 読む口が返すのは、承認された今のバージョンだけ。承認待ちの直しは `list_proposals` で見る。
 - 一覧は `maxResults`（100 まで）と `nextToken` でページを送る。
 - 探すのは字の一致で、意味では探せない。
-- 版の履歴は MCP では読めない。要る時は REST の `GET /api/glossaries/<用語集>/terms/<用語>/revisions`（token は要らない）か、写し `terms/<用語集>.json` の git の差。
+- バージョンの履歴は MCP では読めない。要る時は REST の `GET /api/glossaries/<用語集>/terms/<用語>/revisions`（token は要らない）か、写し `terms/<用語集>.json` の git の差。
 
 ## 用語を直す（提案を出す）
 
 TPM メンバーが `roster assign <Key> … --mcp glossary-server-write` で許したメンバーにだけ、提案を出す側の server `glossary-server-write` が渡る（`roster hello` に「書く MCP: glossary-server-write（TPM メンバーが許した…）」の行が出る）。許されていないメンバーは提案を出さない（直す課題なら、TPM メンバーに許しを頼む）。
 
-- **提案だけでは、何も替わらない**: 読む口の文が替わるのは、HUMAN が承認した時（版が 0.1 上がる）。docs への書き出し（`bin/export`）も、承認された文だけを読む。
+- **提案だけでは、何も替わらない**: 読む口の文が替わるのは、HUMAN が承認した時（バージョンが 0.1 上がる）。docs への書き出し（`bin/export`）も、承認された文だけを読む。
 - **作る・直す・消す・戻すのどれも提案で出せる**（`kind` は `term_create`・`term_update`・`term_delete`・`term_restore`）。用語集の表示名と説明を直す提案は MCP に無い（要る時は TPM メンバーに伝える）。
 - token: `bin/glossary-mcp-write-headers` が、つなぐ時に共用の書く利用者 `glossary-writer` の password の file で IdP にサインインし、access token（寿命 1 時間）を取る。手元の控えは、期限まで 5 分より長く、glossary-server が受ける間だけ使い回す（受けるかは、helper が動くたびに、今の主体を読む GET `/api/caller` を 1 度呼んで見る。401 なら取り直す。届かない時と 401 でない誤りの時は、手元の控えを返す）。値は `~/.config/glossary-server/writer/` の file にだけあり、メンバーの Bash と Read からは roster が止める（設定の `protect`）。
 - 守り: `glossary-writer` が持つのは、用語集ごとの編集（提案を出す・自分の提案を取り下げる）だけ。承認の権限は無く、出した者は自分の提案を承認できない（glossary-server が断る）。誰が出したかは、どのメンバーの提案も `glossary-writer` と記録されるので、`note` に自分の session の名を書く。
@@ -50,7 +50,7 @@ TPM メンバーが `roster assign <Key> … --mcp glossary-server-write` で許
 3. 承認待ちになったのを見る: `mcp__glossary-server__list_proposals`（`glossary`・`term`・`status: "pending"`）に自分の `id` が出たのを見てから、「提案を出した（id）」と報告する。承認は HUMAN がするので、TPM メンバーに id を伝える。
 
 - **間違えて出した時**: 取り下げの道具は MCP に無い。id を TPM メンバーに伝える（HUMAN が却下するか、出し直した提案の方を承認する）。
-- 承認の前に、ほかの提案が同じ用語を先に替えると、もとにした版が古くなり、承認の時に断られる（409）。手順 1 から出し直す。
+- 承認の前に、ほかの提案が同じ用語を先に替えると、もとにしたバージョンが古くなり、承認の時に断られる（409）。手順 1 から出し直す。
 
 ## つながらない時
 

@@ -1,13 +1,13 @@
 # 用語を書き出す・引く
 
-用語の正本は glossary-server（[本](https://uraitakahito.github.io/glossary-server/)。手元の口は `http://127.0.0.1:8815`）。この repo は、承認済みの用語を書き出して版の tag で出し、使う側の repo は版を決めて引く。
+用語の正本は glossary-server（[本](https://uraitakahito.github.io/glossary-server/)。手元の口は `http://127.0.0.1:8815`）。この repo は、承認済みの用語を書き出してバージョンの tag で出し、使う側の repo はバージョンを決めて引く。
 
 ```text
 glossary-server（承認済みの項）
    │ bin/export（手元で。読む口。token は要らない）
    ▼
 この repo: terms/<用語集>.json（写し）・dist/<用語集>/<name>.md（断片） → PR → merge → tag v<数>
-   │ bin/pull（使う側の repo で。版を決めて）
+   │ bin/pull（使う側の repo で。バージョンを決めて）
    ▼
 使う側の repo: docs/src/glossary/<用語集>.<name>.md → 頁から \{{#include glossary/<用語集>.<name>.md}}
 ```
@@ -18,19 +18,19 @@ glossary-server（承認済みの項）
 
 1. `bin/export` を打つ（glossary-server の読む口を読み、`terms/` と `dist/` を書き直す）。書き出す用語集は `glossaries.txt`（1 行に `<用語集>` か `<用語集> <本の頁の URL>`。下の「説明の中のリンク」）。
 2. 差を見て PR を出す。写し `terms/<用語集>.json` の差が、承認で変わった物。
-3. merge したら、版の tag を打つ（[release を出す](release.md)）。
+3. merge したら、バージョンの tag を打つ（[release を出す](release.md)）。
 
-- 写しに入るのは、承認された項だけ（glossary-server の一覧は、承認された今の版だけを返す。承認待ちの直しは glossary-server の提案で見る。写しの差には出ない）。断片は、その項ごとに書く。写しに無い項（消した・名を替えた）の断片は消す（`--check` は残っていれば差にする）。
+- 写しに入るのは、承認された項だけ（glossary-server の一覧は、承認された今のバージョンだけを返す。承認待ちの直しは glossary-server の提案で見る。写しの差には出ない）。断片は、その項ごとに書く。写しに無い項（消した・名を替えた）の断片は消す（`--check` は残っていれば差にする）。
 - 項の name は `^[a-z0-9][a-z0-9-]*$`（docs の見出しの id と同じ字）だけを受け、親を持つ項（子の項）も受けない。合わない項があれば、何も書かずに 1 で終わる。
 - 読む口は token が要らない（token の file は置かない）。
-- 断片の頭の行に、項の FQN・項の版・中身の写し（SHA-256 の頭 12 字）を書く。**断片を手で直さない**（直すのは glossary-server の提案で）。CI（`test.yml`）と使う側の検査が、頭の行と中身が合わない断片を見つける。
+- 断片の頭の行に、項の FQN・項のバージョン・中身の写し（SHA-256 の頭 12 字）を書く。**断片を手で直さない**（直すのは glossary-server の提案で）。CI（`test.yml`）と使う側の検査が、頭の行と中身が合わない断片を見つける。
 - `bin/export --check` は、書かずに glossary-server と repo の差を見る（差があれば 1）。GitHub の CI は手元の glossary-server を読めないので、手元で打つ。読む先は `GLOSSARY_SERVER_URL`（既定 `http://127.0.0.1:8815`）。
 - 写しは glossary-server の用語の一覧（`/api/glossaries/<用語集>/terms`。100 件ずつ、`nextToken` で続きを読む）から作る。
 
 断片の形:
 
 ```markdown
-<!-- glossary: castlist.api-request 版 0.3 sha256:0123456789ab（書き出した物。直すのは glossary-server の提案で） -->
+<!-- glossary: castlist.api-request バージョン 0.3 sha256:0123456789ab（書き出した物。直すのは glossary-server の提案で） -->
 ## API リクエスト {#api-request}
 
 （項の説明。Markdown）
@@ -69,7 +69,7 @@ glossary-server（承認済みの項）
   - 書き出す用語集の項（承認待ちも）の表示名・別名・説明に、その用語集の項の名（`<用語集>.<name>` の形。リンクの先 `/glossary/<用語集>.<name>` も）が出ている（その用語集を書かない）。公開する用語集の説明から、公開しない用語集の項へリンクしない。
 - 「書く先がこの repo」かは、path を symlink を解いて見る。`GLOSSARY_ROOT` が無い時のほか、`GLOSSARY_ROOT` がこの repo やその中の folder を指している時、書く先から上へたどって `private-glossaries.txt` を持つ folder が在る時（この repo の別の clone・worktree と、その中。その folder の一覧も合わせて読む）にも、そう見る。
 - 止めるのは項の名（`<用語集>.<name>`）の形だけ。表示名や文の写しは止めないので、公開する用語集の説明に書かない。項の名でない字（その用語集の名の後ろに `.` と字が続く file の名など）にも当たるので、止まったら説明を言い換える。
-- 使う側の repo は、自分の中の folder に `glossaries.txt`（その用語集の名）を置き、この repo の clone の `bin/export` を `GLOSSARY_ROOT=<その folder の path>` で流す。その folder に `terms/<用語集>.json` と `dist/<用語集>/<name>.md` が書かれる（形・承認済みだけを断片にする決まり・`--check` は、上の「書き出す」と同じ）。版の tag と `bin/pull` は通らない。断片を手で直していないかは、`bin/check-fragments <dist の中の folder>` で見られる。
+- 使う側の repo は、自分の中の folder に `glossaries.txt`（その用語集の名）を置き、この repo の clone の `bin/export` を `GLOSSARY_ROOT=<その folder の path>` で流す。その folder に `terms/<用語集>.json` と `dist/<用語集>/<name>.md` が書かれる（形・承認済みだけを断片にする決まり・`--check` は、上の「書き出す」と同じ）。バージョンの tag と `bin/pull` は通らない。断片を手で直していないかは、`bin/check-fragments <dist の中の folder>` で見られる。
 - この repo の PR・commit の文・試験にも、公開しない用語集の項の名と文を書かない（試験は作り物の名を使う）。
 
 ## 引く（使う側の repo）
@@ -88,4 +88,4 @@ glossary-server（承認済みの項）
        with:
          list: docs/glossary.json
    ```
-   引いた断片が版の `dist` と同じか・手で直していないか・一覧の項がみな在るかを見る。新しい版があれば警告を出す（落とさない）。版を上げるのは、その repo の都合で（一覧の `version` を替えて `bin/pull`）。
+   引いた断片がバージョンの `dist` と同じか・手で直していないか・一覧の項が全て在るかを見る。新しいバージョンがあれば警告を出す（落とさない）。バージョンを上げるのは、その repo の都合で（一覧の `version` を替えて `bin/pull`）。

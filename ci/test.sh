@@ -16,7 +16,7 @@ GLOSSARY_ROOT="$t/repo" "$here/bin/export" --from "$here/ci/testdata/raw" > /dev
 [ -e "$t/repo/dist/castlist/term-a.md" ] || fail "承認済みの断片が無い"
 [ -z "$(find "$t/repo/dist/castlist/term-a.md" -perm 600)" ] || fail "断片が 600 になった（umask が漏れた）"
 [ ! -e "$t/repo/dist/castlist/turn-b.md" ] || fail "In Review の断片を書いた"
-head -n 1 "$t/repo/dist/castlist/term-a.md" | grep -q '^<!-- glossary: castlist.term-a 版 0.3 sha256:[0-9a-f]\{12\}' || fail "頭の行"
+head -n 1 "$t/repo/dist/castlist/term-a.md" | grep -q '^<!-- glossary: castlist.term-a バージョン 0.3 sha256:[0-9a-f]\{12\}' || fail "頭の行"
 sed -n 2p "$t/repo/dist/castlist/term-a.md" | grep -qx '## 語 A {#term-a}' || fail "見出し"
 tail -n 1 "$t/repo/dist/castlist/term-a.md" | grep -qx '別名: a-alias・b-alias' || fail "別名"
 
@@ -36,7 +36,7 @@ PATH="$here/ci/testdata/gs:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_SERVER_URL=http:
 grep -q 'nextToken=a%2Bb%2F%3D' "$log" || fail "nextToken を符号化していない"
 if grep -qi 'authorization' "$log"; then fail "読む口に Authorization を付けた"; fi
 sed -n 2p "$t/gs/dist/castlist/term-c.md" | grep -qx '## 語 C {#term-c}' || fail "2 頁目の項の見出し"
-head -n 1 "$t/gs/dist/castlist/term-c.md" | grep -q ' 版 1\.0 ' || fail "版の字"
+head -n 1 "$t/gs/dist/castlist/term-c.md" | grep -q ' バージョン 1\.0 ' || fail "バージョンの字"
 [ "$(jq -c '.[0] | keys' "$t/gs/terms/castlist.json")" = '["description","displayName","fullyQualifiedName","name","status","synonyms","version"]' ] || fail "写しの欄"
 echo nope > "$t/gs/glossaries.txt"
 if PATH="$here/ci/testdata/gs:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_SERVER_URL=http://gs.test \
@@ -62,7 +62,7 @@ GLOSSARY_ROOT="$t/gone" "$here/bin/export" --from "$here/ci/testdata/raw" > /dev
 # export: リンクの書き戻し（本の頁を書いた用語集の断片だけ）と見張り
 mkdir -p "$t/links/dist/castlist"
 echo 'castlist https://ex.test/castlist/glossary.html' > "$t/links/glossaries.txt"
-printf '<!-- glossary: castlist.term-b 版 0.1 sha256:000000000000（書き出した物。直すのは glossary-server の提案で） -->\n## 語 B {#term-b}\n' > "$t/links/dist/castlist/term-b.md"
+printf '<!-- glossary: castlist.term-b バージョン 0.1 sha256:000000000000（書き出した物。直すのは glossary-server の提案で） -->\n## 語 B {#term-b}\n' > "$t/links/dist/castlist/term-b.md"
 GLOSSARY_ROOT="$t/links" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2> "$t/links.err" || fail "書き戻しの export"
 body=$(sed -n 4p "$t/links/dist/castlist/term-a.md")
 expect='[a](#term-b) [b](/glossary/castlist.nope) [c](/glossary/other.x) [d](#fig) [e](api.md#put-使用量) [f](https://ex.test/castlist/api.html) [g](https://ex.test/castlist/x/y.html#z) [h](https://ex.test/castlist-foo/a.html#z) [i](#fig "t") [j](https://other.test/) [k](#term-c) [l](rel.md#x) [m](http://127.0.0.1:8808/glossary/castlist.term-b) [n](http://localhost:8808/glossary/castlist.term-b)'
@@ -179,10 +179,10 @@ if "$here/bin/check-fragments" "$t/nowhere" > /dev/null 2>&1; then fail "無い 
 "$here/bin/check-fragments" "$t/repo/dist/castlist" > /dev/null || fail "check-fragments が合う物で落ちた"
 if "$here/bin/check-fragments" "$t/edited/dist/castlist" > /dev/null 2>&1; then fail "check-fragments が手直しを見逃した"; fi
 
-# pull: 版の dist から引き、一覧に無い断片を消す
+# pull: バージョンの dist から引き、一覧に無い断片を消す
 mkdir -p "$t/raw/v1" "$t/use/docs/src/glossary"
 cp -R "$t/repo/dist" "$t/raw/v1/dist"
-printf '<!-- glossary: castlist.old 版 0.1 sha256:000000000000（書き出した物。直すのは glossary-server の提案で） -->\n## old\n' > "$t/use/docs/src/glossary/castlist.old.md"
+printf '<!-- glossary: castlist.old バージョン 0.1 sha256:000000000000（書き出した物。直すのは glossary-server の提案で） -->\n## old\n' > "$t/use/docs/src/glossary/castlist.old.md"
 echo "手で書いた頁" > "$t/use/docs/src/glossary/README.md"
 printf '{"version": "v1", "dir": "docs/src/glossary", "terms": ["castlist.term-a"]}\n' > "$t/use/docs/glossary.json"
 (cd "$t/use" && GLOSSARY_RAW_BASE="file://$t/raw" "$here/bin/pull" > /dev/null) || fail "pull"
