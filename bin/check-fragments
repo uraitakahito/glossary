@@ -4,7 +4,7 @@
 # 使い方:
 #   bin/check-fragments <断片の folder>                 断片ごとに、頭の行の sha256 と中身が合うか・file の名が頭の行の項と合うか
 #   bin/check-fragments <断片の folder> <dist の folder>  加えて、断片が dist の同じ項の物と同じか
-#                                                       （引いた側の CI が、glossary の版の dist と比べる）
+#                                                       （引いた側の CI が、glossary のバージョンの dist と比べる）
 # 断片の file の名は <用語集>.<name>.md（引いた側）か <name>.md（dist の中）。頭の行の FQN（<用語集>.<name>）と合わなければ誤り。
 # 合わない物があれば並べて 1 で終わる。folder が無い時も 1。
 set -eu
@@ -48,7 +48,7 @@ for f in "$dir"/*.md; do
       echo "check-fragments: $f: glossary の dist に $g/$name.md が無い" >&2
       status=1
     elif ! cmp -s "$f" "$src"; then
-      echo "check-fragments: $f: glossary の dist の物と違う（版を上げて引き直す）" >&2
+      echo "check-fragments: $f: glossary の dist の物と違う（バージョンを上げて引き直す）" >&2
       status=1
     fi
   fi

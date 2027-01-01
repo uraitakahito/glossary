@@ -7,7 +7,7 @@
 - この repo が持つ物:
   - メンバーに渡す MCP の server の宣言（`.claude/roles/config.jsonc` の `mcp`）と、その helper（`bin/`）。
   - 用語の写し（`terms/`。承認された項。git の差でレビューできる）。
-  - 用語の断片（`dist/`）と版の tag。各サービスの repo は版を決めて断片を引き、docs の頁から mdBook の `\{{#include}}` で並べる（[用語を書き出す・引く](terms.md)）。
+  - 用語の断片（`dist/`）とバージョンの tag。各サービスの repo はバージョンを決めて断片を引き、docs の頁から mdBook の `\{{#include}}` で並べる（[用語を書き出す・引く](terms.md)）。
 - この repo が持たない物: 項目と用語の結び。結びは、データを出す源が `heptascope/1` の frame の列の `term`（用語の項の URL）に書く。
 - 秘密（password・token・鍵）は repo に入れない。
 - **この repo は公開。**公開しない repo の用語集は、この repo に書き出さない（`private-glossaries.txt` に名を書くと `bin/export` が止める。[用語を書き出す・引く](terms.md)の「公開しない用語集」）。

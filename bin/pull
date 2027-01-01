@@ -1,5 +1,5 @@
 #!/bin/sh
-# 用語の断片を、glossary の版（tag）から引いて、使う側の repo に写す。使う側の repo の root で打つ。
+# 用語の断片を、glossary のバージョン（tag）から引いて、使う側の repo に写す。使う側の repo の root で打つ。
 #
 # 使い方:
 #   <glossary の clone>/bin/pull [<一覧の file>]   既定の一覧は docs/glossary.json

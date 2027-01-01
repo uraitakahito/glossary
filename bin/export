@@ -16,7 +16,7 @@
 #                       その repo の中の folder（glossaries.txt を置いた所）を指す（docs/src/terms.md の「公開しない用語集」）。試験でも使う
 #
 # 決まり:
-# - 写しには、読んだ項を全て書く。断片を書くのは Approved の項だけ。glossary-server の一覧は、承認された今の版だけを返すので、
+# - 写しには、読んだ項を全て書く。断片を書くのは Approved の項だけ。glossary-server の一覧は、承認された今のバージョンだけを返すので、
 #   glossary-server から読む時は、写しに承認待ちの項は入らない（承認待ちの直しは、glossary-server の提案で見る）。
 #   Approved でない項（--from の材料にだけ在りうる）の断片は、前に書いた物をそのまま残す。写しに無い項（消した・名を替えた）の断片は消す。
 # - 項の name は、docs の見出しの id にもなるので ^[a-z0-9][a-z0-9-]*$ だけを受ける。親を持つ項（子の項）は受けない。
@@ -200,7 +200,7 @@ build() {
       + (if (.synonyms | length) > 0 then "\n\n別名: " + (.synonyms | join("・")) else "" end)' "$work/term.json" > "$work/body.md"
     sum=$(shasum -a 256 < "$work/body.md" | cut -c1-12)
     {
-      printf '<!-- glossary: %s 版 %s sha256:%s（書き出した物。直すのは glossary-server の提案で） -->\n' \
+      printf '<!-- glossary: %s バージョン %s sha256:%s（書き出した物。直すのは glossary-server の提案で） -->\n' \
         "$(jq -r .fullyQualifiedName "$work/term.json")" "$(jq -r .version "$work/term.json")" "$sum"
       cat "$work/body.md"
     } > "$work/out/dist/$g/$name.md"
