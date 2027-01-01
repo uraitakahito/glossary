@@ -1,0 +1,5 @@
+#!/bin/sh
+# Claude Code の MCP の headersHelper（読む側）: glossary-server の読む口は token が要らないので、空の header の JSON を出す（docs/src/mcp.md）。
+# roster は http の MCP の server に headersHelper を求めるので置く（.claude/roles/config.jsonc の mcp.glossary-server）。
+set -eu
+printf '{}'

@@ -5,7 +5,7 @@
     "checks": [
       {
         "name": "shellcheck",
-        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/om-mcp-headers", "bin/om-mcp-write-headers", "ci/test.sh", "ci/docs-build.sh", "ci/test-docs-build.sh", "ci/testdata/gs/curl", "ci/testdata/omw/curl"],
+        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/om-mcp-headers", "bin/om-mcp-write-headers", "bin/glossary-mcp-headers", "bin/glossary-mcp-write-headers", "ci/test.sh", "ci/docs-build.sh", "ci/test-docs-build.sh", "ci/testdata/gs/curl", "ci/testdata/omw/curl", "ci/testdata/gsw/curl"],
       },
       {
         "name": "test",
@@ -25,6 +25,33 @@
   // メンバーに渡す MCP の server（書き方は roster の docs-site の設定のページの「メンバーに渡す MCP の server」）。
   // roster がメンバーを起こすたびに --mcp-config で渡し、deny を guard の settings の permissions.deny に足す。使い方は docs/src/mcp.md。
   "mcp": {
+    // 用語集の server glossary-server の MCP の読む口（http://127.0.0.1:8815/mcp。token は要らない）。使い方は docs/src/mcp.md。
+    // roster は http の server に headersHelper を求めるので、空の header を出す bin/glossary-mcp-headers を置く。
+    // deny: 書く道具は propose_term（提案を出す）だけ。提案を出せるのは、下の glossary-server-write を許したメンバーだけ。
+    "glossary-server": {
+      "url": "http://127.0.0.1:8815/mcp",
+      "headersHelper": "bin/glossary-mcp-headers",
+      "deny": ["propose_term"],
+      "doc": "docs/src/mcp.md",
+    },
+    // 提案を出す側: 共用の書く利用者 glossary-writer の access token（寿命 1 時間）でつなぐ。bin/glossary-mcp-write-headers が控えを使い回し、期限が近ければ取り直す。
+    // optIn: TPM メンバーが roster assign --mcp glossary-server-write で許したメンバー（用語を直す課題のメンバー）にだけ渡す。
+    // この token でできるのは、提案を出す・取り下げるまで（承認の権限は無い。承認は人が CLI でする）。承認まで、読む口の文は替わらない。
+    // protect: 書く利用者の password・token の控え、承認する人の CLI の控え、server が authzdesk に訊く鍵を、どのメンバーの Bash・Read からも止める
+    // （DevOps Engineer メンバーの Bash は通す。字を替えれば回れる守り）。
+    "glossary-server-write": {
+      "url": "http://127.0.0.1:8815/mcp",
+      "headersHelper": "bin/glossary-mcp-write-headers",
+      "deny": [],
+      "doc": "docs/src/mcp.md",
+      "optIn": true,
+      "protect": [
+        "~/.config/glossary-server/writer/glossary-writer-password",
+        "~/.config/glossary-server/writer/glossary-writer-token",
+        "~/.config/glossary-server/glossary-cli-token.json",
+        "~/.config/glossary-server/server/glossary-authzdesk-key",
+      ],
+    },
     // 用語集の正本 OpenMetadata の組み込みの MCP（2.1.1 は既定で有効）。読むだけの bot の token でつなぐ（bin/om-mcp-headers が file から読む）。
     // deny は、tools/list で readOnlyHint が false の道具（2.1.1 の 4 つ）。版を上げたら見直す（docs/src/run.md の「止める・起こし直す」）。
     "openmetadata": {
