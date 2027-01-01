@@ -1,18 +1,17 @@
 #!/bin/sh
-# OpenMetadata（正本）の用語集を読み、写し terms/<用語集>.json と、承認済みの項の断片 dist/<用語集>/<name>.md を書く。
+# 正本（glossary-server）の用語集を読み、写し terms/<用語集>.json と、承認済みの項の断片 dist/<用語集>/<name>.md を書く。
 #
 # 使い方:
-#   bin/export            OpenMetadata から読んで書く
-#   bin/export --check    書かずに、OpenMetadata から作った物と repo の物を比べる（差があれば 1）
-#   bin/export --from <dir>  OpenMetadata を読まず、<dir>/<用語集>.json（API の答えの data の形）から作る（試験用）
+#   bin/export            glossary-server から読んで書く
+#   bin/export --check    書かずに、glossary-server から作った物と repo の物を比べる（差があれば 1）
+#   bin/export --from <dir>  glossary-server を読まず、<dir>/<用語集>.json（項の並び）から作る（試験用）
 #
 # 書き出す用語集は glossaries.txt に 1 行ずつ（# で始まる行と空の行は読み飛ばす）。行の形:
 #   <用語集>                 断片のリンクは OpenMetadata の文のまま
 #   <用語集> <本の頁の URL>    その用語集の項をみな並べた本の頁（https://…/<頁>.html か、/ で終わる https://…/<頁>/）。
 #                            断片に書く時、リンクを本の中の形に戻す
-# 読む先と token（repo の外。値は表にも、process の引数にも出さない）:
-#   GLOSSARY_OM_URL     既定 http://127.0.0.1:8808
-#   GLOSSARY_OM_TOKEN_FILE  既定 ~/.config/glossary/openmetadata-reader-token（読むだけの bot）
+# 読む先（glossary-server の読む口。token は要らない。読めるのは承認された文だけ）:
+#   GLOSSARY_SERVER_URL 既定 http://127.0.0.1:8815
 #   GLOSSARY_ROOT       書く先の root（既定はこの script の repo）。公開しない用語集を、使う側の repo に直に書き出す時に、
 #                       その repo の中の folder（glossaries.txt を置いた所）を指す（docs/src/terms.md の「公開しない用語集」）。試験でも使う
 #
@@ -55,8 +54,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-om=${GLOSSARY_OM_URL:-http://127.0.0.1:8808}
-token_file=${GLOSSARY_OM_TOKEN_FILE:-$HOME/.config/glossary/openmetadata-reader-token}
+server=${GLOSSARY_SERVER_URL:-http://127.0.0.1:8815}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -112,18 +110,12 @@ leak_check() {
   done < "$work/private"
 }
 
-# token を、curl の設定の file（mode 600）にだけ書く。curl へは -K で渡すので、引数に載らない。
-make_auth() {
-  [ -r "$token_file" ] || { echo "export: token の file が読めない: $token_file" >&2; exit 1; }
-  (umask 077; { printf 'header = "Authorization: Bearer '; tr -d '\n' < "$token_file"; printf '"\n'; } > "$work/curl.cfg")
+# glossary-server の <path> を読み、<out> に書く。落ちたら止まる。
+server_get() {
+  curl -fsS -o "$2" "$server$1" || { echo "export: glossary-server の $1 を読めない" >&2; exit 1; }
 }
 
-# OpenMetadata の <path> を読み、<out> に書く。落ちたら止まる。
-om_get() {
-  curl -fsS -K "$work/curl.cfg" -o "$2" "$om$1" || { echo "export: OpenMetadata の $1 を読めない" >&2; exit 1; }
-}
-
-# 用語集 1 つの項を、API の答えの data の形（配列）で $work/raw/<用語集>.json に置く。
+# 用語集 1 つの項を、配列で $work/raw/<用語集>.json に置く（一覧は 100 件ずつ。nextToken が無くなるまで読む）。
 fetch() {
   g=$1
   mkdir -p "$work/raw"
@@ -131,21 +123,16 @@ fetch() {
     cp "$from/$g.json" "$work/raw/$g.json"
     return
   fi
-  om_get "/api/v1/glossaries/name/$g" "$work/glossary.json"
-  id=$(jq -r '.id // empty' "$work/glossary.json")
-  case $id in
-    '' | null) echo "export: 用語集 $g の id が引けない" >&2; exit 1 ;;
-  esac
   printf '[]' > "$work/raw/$g.json"
-  after=
+  next=
   while :; do
-    path="/api/v1/glossaryTerms?glossary=$id&limit=100&fields=synonyms,parent"
-    [ -n "$after" ] && path="$path&after=$after"
-    om_get "$path" "$work/page.json"
-    jq -s '.[0] + .[1].data' "$work/raw/$g.json" "$work/page.json" > "$work/acc.json"
+    path="/api/glossaries/$g/terms?maxResults=100"
+    [ -n "$next" ] && path="$path&nextToken=$next"
+    server_get "$path" "$work/page.json"
+    jq -s '.[0] + .[1].terms' "$work/raw/$g.json" "$work/page.json" > "$work/acc.json"
     mv "$work/acc.json" "$work/raw/$g.json"
-    after=$(jq -r '.paging.after // empty | @uri' "$work/page.json")
-    [ -n "$after" ] || break
+    next=$(jq -r '.nextToken // empty | @uri' "$work/page.json")
+    [ -n "$next" ] || break
   done
 }
 
@@ -256,7 +243,6 @@ watch_links() {
   done
 }
 
-[ -z "$from" ] && make_auth
 status=0
 grep -v -e '^#' -e '^[[:space:]]*$' "$root/glossaries.txt" > "$work/list"
 if [ "$guard" -eq 1 ]; then

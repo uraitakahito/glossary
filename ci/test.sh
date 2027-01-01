@@ -1,5 +1,5 @@
 #!/bin/sh
-# bin/export・bin/check-fragments・bin/pull・bin/om-mcp-headers・bin/om-mcp-write-headers の試験（OpenMetadata と GitHub は読まない）。
+# bin/export・bin/check-fragments・bin/pull・bin/om-mcp-headers・bin/om-mcp-write-headers の試験（glossary-server・OpenMetadata・GitHub は読まない）。
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d)
@@ -26,21 +26,21 @@ cp -R "$t/repo" "$t/edited"
 echo "手直し" >> "$t/edited/dist/castlist/term-a.md"
 if GLOSSARY_ROOT="$t/edited" "$here/bin/export" --check --from "$here/ci/testdata/raw" > /dev/null 2>&1; then fail "--check が手直しを見逃した"; fi
 
-# export: OpenMetadata を読む道（偽の curl）。2 頁をみな読み、after を符号化し、token を引数に載せない
-mkdir -p "$t/om"
-echo castlist > "$t/om/glossaries.txt"
-printf 'SECRET-TOKEN-123\n' > "$t/token"
+# export: glossary-server を読む道（偽の curl）。2 頁をみな読み、nextToken を符号化し、Authorization を付けない
+mkdir -p "$t/gs"
+echo castlist > "$t/gs/glossaries.txt"
 log="$t/curl.log"
-PATH="$here/ci/testdata/om:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_OM_URL=http://om.test GLOSSARY_OM_TOKEN_FILE="$t/token" \
-  GLOSSARY_ROOT="$t/om" "$here/bin/export" > /dev/null || fail "export が OpenMetadata の道で落ちた"
-[ "$(jq -r '[.[].name]|join(",")' "$t/om/terms/castlist.json")" = "term-a,term-c" ] || fail "2 頁目の項が写しに無い"
-grep -q 'after=a%2Bb%2F%3D' "$log" || fail "after を符号化していない"
-if grep -q 'SECRET-TOKEN-123' "$log"; then fail "token が curl の引数に載った"; fi
-sed -n 2p "$t/om/dist/castlist/term-c.md" | grep -qx '## term-c {#term-c}' || fail "displayName の無い項の見出し"
-head -n 1 "$t/om/dist/castlist/term-c.md" | grep -q ' 版 1\.0\? ' || fail "版の字"
-echo nope > "$t/om/glossaries.txt"
-if PATH="$here/ci/testdata/om:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_OM_URL=http://om.test GLOSSARY_OM_TOKEN_FILE="$t/token" \
-  GLOSSARY_ROOT="$t/om" "$here/bin/export" > /dev/null 2>&1; then fail "引けない用語集で止まらない"; fi
+PATH="$here/ci/testdata/gs:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_SERVER_URL=http://gs.test \
+  GLOSSARY_ROOT="$t/gs" "$here/bin/export" > /dev/null || fail "export が glossary-server の道で落ちた"
+[ "$(jq -r '[.[].name]|join(",")' "$t/gs/terms/castlist.json")" = "term-a,term-c" ] || fail "2 頁目の項が写しに無い"
+grep -q 'nextToken=a%2Bb%2F%3D' "$log" || fail "nextToken を符号化していない"
+if grep -qi 'authorization' "$log"; then fail "読む口に Authorization を付けた"; fi
+sed -n 2p "$t/gs/dist/castlist/term-c.md" | grep -qx '## 語 C {#term-c}' || fail "2 頁目の項の見出し"
+head -n 1 "$t/gs/dist/castlist/term-c.md" | grep -q ' 版 1\.0 ' || fail "版の字"
+[ "$(jq -c '.[0] | keys' "$t/gs/terms/castlist.json")" = '["description","displayName","fullyQualifiedName","name","status","synonyms","version"]' ] || fail "写しの欄"
+echo nope > "$t/gs/glossaries.txt"
+if PATH="$here/ci/testdata/gs:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_SERVER_URL=http://gs.test \
+  GLOSSARY_ROOT="$t/gs" "$here/bin/export" > /dev/null 2>&1; then fail "引けない用語集で止まらない"; fi
 
 # export: 受けない項（name の字・子の項）があれば何も書かずに 1
 mkdir -p "$t/badraw" "$t/bad"

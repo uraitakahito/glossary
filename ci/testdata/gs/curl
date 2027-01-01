@@ -1,0 +1,22 @@
+#!/bin/sh
+# 試験の偽の curl。引数を $FAKE_CURL_LOG に 1 行ずつ書き、URL で答えを返す（glossary-server の用語の一覧の口）。
+set -eu
+out=
+url=
+for a in "$@"; do
+  printf '%s\n' "$a" >> "$FAKE_CURL_LOG"
+done
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+here=$(dirname "$0")
+case $url in
+  */api/glossaries/castlist/terms\?maxResults=100) body="$here/page1.json" ;;
+  */api/glossaries/castlist/terms\?maxResults=100\&nextToken=a%2Bb%2F%3D) body="$here/page2.json" ;;
+  *) echo "curl: (22) The requested URL returned error: 404" >&2; exit 22 ;;
+esac
+cat "$body" > "$out"
