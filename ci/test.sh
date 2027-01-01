@@ -62,15 +62,15 @@ GLOSSARY_ROOT="$t/gone" "$here/bin/export" --from "$here/ci/testdata/raw" > /dev
 # export: リンクの書き戻し（本の頁を書いた用語集の断片だけ）と見張り
 mkdir -p "$t/links/dist/castlist"
 echo 'castlist https://ex.test/castlist/glossary.html' > "$t/links/glossaries.txt"
-printf '<!-- glossary: castlist.term-b 版 0.1 sha256:000000000000（書き出した物。直すのは OpenMetadata で） -->\n## 語 B {#term-b}\n' > "$t/links/dist/castlist/term-b.md"
+printf '<!-- glossary: castlist.term-b 版 0.1 sha256:000000000000（書き出した物。直すのは glossary-server の提案で） -->\n## 語 B {#term-b}\n' > "$t/links/dist/castlist/term-b.md"
 GLOSSARY_ROOT="$t/links" "$here/bin/export" --from "$here/ci/testdata/links" > /dev/null 2> "$t/links.err" || fail "書き戻しの export"
 body=$(sed -n 4p "$t/links/dist/castlist/term-a.md")
 expect='[a](#term-b) [b](/glossary/castlist.nope) [c](/glossary/other.x) [d](#fig) [e](api.md#put-使用量) [f](https://ex.test/castlist/api.html) [g](https://ex.test/castlist/x/y.html#z) [h](https://ex.test/castlist-foo/a.html#z) [i](#fig "t") [j](https://other.test/) [k](#term-c) [l](rel.md#x) [m](http://127.0.0.1:8808/glossary/castlist.term-b) [n](http://localhost:8808/glossary/castlist.term-b)'
 [ "$body" = "$expect" ] || fail "書き戻し: $body"
 jq -e '.[] | select(.name == "term-a") | .description | contains("(/glossary/castlist.term-b)")' "$t/links/terms/castlist.json" > /dev/null || fail "写しを書き戻した"
-grep -qx 'export: OpenMetadata で届かないリンク: castlist.term-a → #term-c' "$t/links.err" || fail "見張り: OpenMetadata の #"
-grep -qx 'export: OpenMetadata で届かないリンク: castlist.term-a → rel.md#x' "$t/links.err" || fail "見張り: OpenMetadata の相対"
-if grep -q 'OpenMetadata で届かないリンク: .* → /glossary/' "$t/links.err"; then fail "見張り: /glossary/ を OpenMetadata で届かないとした"; fi
+grep -qx 'export: 項の頁で届かないリンク: castlist.term-a → #term-c' "$t/links.err" || fail "見張り: 項の頁の #"
+grep -qx 'export: 項の頁で届かないリンク: castlist.term-a → rel.md#x' "$t/links.err" || fail "見張り: 項の頁の相対"
+if grep -q '項の頁で届かないリンク: .* → /glossary/' "$t/links.err"; then fail "見張り: /glossary/ を項の頁で届かないとした"; fi
 grep -qx 'export: 本で届かないリンク: castlist.term-a → /glossary/castlist.nope' "$t/links.err" || fail "見張り: 写しに無い name"
 grep -qx 'export: 本で届かないリンク: castlist.term-a → /glossary/other.x' "$t/links.err" || fail "見張り: ほかの用語集"
 grep -qx 'export: 本で届かないリンク: castlist.term-a → http://127.0.0.1:8808/glossary/castlist.term-b' "$t/links.err" || fail "見張り: 127.0.0.1"
@@ -182,7 +182,7 @@ if "$here/bin/check-fragments" "$t/edited/dist/castlist" > /dev/null 2>&1; then 
 # pull: 版の dist から引き、一覧に無い断片を消す
 mkdir -p "$t/raw/v1" "$t/use/docs/src/glossary"
 cp -R "$t/repo/dist" "$t/raw/v1/dist"
-printf '<!-- glossary: castlist.old 版 0.1 sha256:000000000000（書き出した物。直すのは OpenMetadata で） -->\n## old\n' > "$t/use/docs/src/glossary/castlist.old.md"
+printf '<!-- glossary: castlist.old 版 0.1 sha256:000000000000（書き出した物。直すのは glossary-server の提案で） -->\n## old\n' > "$t/use/docs/src/glossary/castlist.old.md"
 echo "手で書いた頁" > "$t/use/docs/src/glossary/README.md"
 printf '{"version": "v1", "dir": "docs/src/glossary", "terms": ["castlist.term-a"]}\n' > "$t/use/docs/glossary.json"
 (cd "$t/use" && GLOSSARY_RAW_BASE="file://$t/raw" "$here/bin/pull" > /dev/null) || fail "pull"

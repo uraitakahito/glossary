@@ -1,7 +1,7 @@
 # glossary の本（mdBook）。作るのは `mdbook build docs`。CI の docs.yml と push の前の確かめは、`ci/docs-build.sh` で作り、ERROR・WARN の行が出たら落とす。
 [book]
 title = "glossary"
-description = "サービスとその docs が使う用語集（OpenMetadata が正本）"
+description = "サービスとその docs が使う用語集（正本は glossary-server）"
 language = "ja"
 src = "src"
 

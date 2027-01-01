@@ -1,4 +1,4 @@
-<!-- glossary: castlist.session 版 2.2 sha256:30411613de46（書き出した物。直すのは OpenMetadata で） -->
+<!-- glossary: castlist.session 版 2.2 sha256:30411613de46（書き出した物。直すのは glossary-server の提案で） -->
 ## セッション {#session}
 
 castlist の台帳に載る、動き手の 1 つ。AI のセッションは Claude Code の session 1 つ（起動 1 回）で、`/clear` と fork で新しいセッションに替わり、resume（続きから開く）では同じセッションが続く。人（HUMAN）も 1 つのセッション。本当の id（UUID）と名（接頭辞と番号を `.` でつないだ形。例: `se.1`・`human.1`）は castlist が出す。英語は session。

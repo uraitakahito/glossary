@@ -1,6 +1,8 @@
 # OpenMetadata を立てる
 
-用語集の正本 OpenMetadata を、手元の Mac の container で立てる。**立てる・止める・版を上げるのは DevOps Engineer メンバー**（環境 `openmetadata`。手続きは「TPM に相談」）。起こす前に、負荷（load 50 の線）を TPM メンバーに相談する。
+> **この頁は、前の道具の記録。**2027-01 に、用語集の正本を glossary-server に切り替えた（[この本の頭](index.md)）。OpenMetadata は、止めて片付けるまで残してあるだけで、用語は読まない・直さない。メンバーに渡していた MCP の宣言（`openmetadata`・`openmetadata-write`）は外した（設定には、書く道具を止める・秘密の file を守る、の守りだけが残る）。下の文のうち、MCP の読む口・書く口と、用語を直す手順は、切り替えの前の形。OpenMetadata を片付ける時に、この頁も消す。
+
+用語集の前の道具 OpenMetadata を、手元の Mac の container で立てる。**立てる・止める・版を上げるのは DevOps Engineer メンバー**（環境 `openmetadata`。手続きは「TPM に相談」）。起こす前に、負荷（load 50 の線）を TPM メンバーに相談する。
 
 立てる前に、ai の config の folders に `../glossary` が在るか（`roster start` に宣言の警告が出ないか）を見る。folders に無いうちは、この repo の環境の宣言を guard が読まず、止めない。
 
