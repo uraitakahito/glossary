@@ -76,9 +76,9 @@
     "name": "glossary",
     "displayName": "glossary",
     "status": "Approved",
-    "version": "0.3",
+    "version": "0.4",
     "synonyms": [],
-    "description": "この用語集の項を書き出して、各アプリの docs に配るための repo。用語の正本は OpenMetadata。書き出した項は [castlist](/glossary/apps.castlist)・[roster](/glossary/apps.roster) などの docs が引く。"
+    "description": "この用語集の項を書き出して、各アプリの docs に配るための repo。用語の正本は glossary-server。書き出した項は [castlist](/glossary/apps.castlist)・[roster](/glossary/apps.roster) などの docs が引く。"
   },
   {
     "fullyQualifiedName": "apps.heptascope",
