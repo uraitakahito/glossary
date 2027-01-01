@@ -1,0 +1,32 @@
+#!/bin/sh
+# glossary-mcp-write-headers の試験の偽の curl。引数を $FAKE_CURL_LOG に 1 行ずつ書き（-d @ の file の中身は書かない）、IdP の InitiateAuth に答える。
+# サインインは $FAKE_LOGIN_FAIL があれば断る。token は呼ぶたびに番号を増やす（$FAKE_STATE の file）。寿命は $FAKE_EXPIRES_IN 秒（既定 3600）。
+# 受けた本文（利用者・app client・password）は $FAKE_STATE.body に写す（試験が、JSON の形と password の字を見る）。
+set -eu
+out=
+url=
+data=
+for a in "$@"; do
+  printf '%s\n' "$a" >> "$FAKE_CURL_LOG"
+done
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift ;;
+    -d) data=${2#@}; shift ;;
+    -H | -X | -m) shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+case $url in
+  http://idp.test/)
+    cp "$data" "$FAKE_STATE.body"
+    if [ -n "${FAKE_LOGIN_FAIL:-}" ]; then body='{"__type":"NotAuthorizedException","message":"bad"}'
+    else
+      n=$(($(cat "$FAKE_STATE" 2> /dev/null || echo 0) + 1))
+      echo "$n" > "$FAKE_STATE"
+      body=$(printf '{"AuthenticationResult":{"AccessToken":"access.jwt.%s","ExpiresIn":%s,"TokenType":"Bearer"}}' "$n" "${FAKE_EXPIRES_IN:-3600}")
+    fi ;;
+  *) echo "curl: (7) Failed to connect" >&2; exit 7 ;;
+esac
+printf '%s' "$body" > "$out"

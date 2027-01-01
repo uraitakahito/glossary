@@ -259,4 +259,42 @@ if GLOSSARY_OM_WRITER_PASSWORD_FILE="$t/nope" PATH="$here/ci/testdata/omw:$PATH"
   GLOSSARY_OM_WRITER_PAT_FILE="$t/pat" "$here/bin/om-mcp-write-headers" > /dev/null 2> "$t/err"; then fail "password の file が無くても 0"; fi
 grep -qF "読めない: $t/nope（" "$t/err" || fail "password の file が無い訳に path が出ない"
 
+# glossary-mcp-headers: 読む口は token が要らない。空の header の JSON を出す
+[ "$("$here/bin/glossary-mcp-headers")" = '{}' ] || fail "glossary-mcp-headers の JSON"
+
+# glossary-mcp-write-headers: token が無ければサインインして控え、使い回し、期限の 5 分前に取り直す。値を引数に載せない
+printf 'pa"ss\\word\n' > "$t/gpw"
+printf 'client123\n' > "$t/gclient"
+# サインインを断らせる時は gfail=1（関数の前の代入は、POSIX の sh では関数の後も残るので、ここで渡し直す）。
+gfail=
+g() { PATH="$here/ci/testdata/gsw:$PATH" FAKE_CURL_LOG="$t/glog" FAKE_STATE="$t/gstate" FAKE_LOGIN_FAIL="$gfail" GLOSSARY_IDP_URL=http://idp.test \
+  GLOSSARY_WRITER_PASSWORD_FILE="$t/gpw" GLOSSARY_WRITER_TOKEN_FILE="$t/gtoken" GLOSSARY_WRITER_CLIENT_ID_FILE="$t/gclient" "$here/bin/glossary-mcp-write-headers"; }
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.1"}' ] || fail "glossary-mcp-write-headers が token を取らない"
+[ -n "$(find "$t/gtoken" -perm 600)" ] || fail "token の file が 600 でない"
+[ "$(jq -c '[.AuthFlow, .ClientId, .AuthParameters.USERNAME, .AuthParameters.PASSWORD]' "$t/gstate.body")" = '["USER_PASSWORD_AUTH","client123","glossary-writer","pa\"ss\\word"]' ] || fail "サインインの本文（password の字は JSON に逃がす）"
+grep -qx 'X-Amz-Target: AWSCognitoIdentityProviderService.InitiateAuth' "$t/glog" || fail "InitiateAuth の header"
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.1"}' ] || fail "glossary-mcp-write-headers が token を使い回さない"
+[ "$(cat "$t/gstate")" = 1 ] || fail "期限の内に token を取り直した"
+jq '.expiry = (now + 60 | floor)' "$t/gtoken" > "$t/gtoken.tmp" && mv "$t/gtoken.tmp" "$t/gtoken"
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.2"}' ] || fail "期限の近い token を取り直さない"
+if grep -q -e 'pa"ss' -e 'access.jwt' "$t/glog"; then fail "password か token が curl の引数に載った（glossary-mcp-write-headers）"; fi
+# 1 分より古い錠（落ちた取り直しの残り）は消して取り直す
+jq '.expiry = (now + 60 | floor)' "$t/gtoken" > "$t/gtoken.tmp" && mv "$t/gtoken.tmp" "$t/gtoken"
+mkdir "$t/gtoken.lock" && touch -t 202001010000 "$t/gtoken.lock"
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.3"}' ] || fail "古い錠で取り直さない"
+[ ! -e "$t/gtoken.lock" ] || fail "錠が残った（glossary-mcp-write-headers）"
+# サインインできない・file が無い時は 1 で、訳を出す（値は出さない）
+rm "$t/gtoken"
+gfail=1
+if g > /dev/null 2> "$t/err"; then fail "サインインに落ちても 0"; fi
+gfail=
+grep -q 'サインインできない（NotAuthorizedException' "$t/err" || fail "サインインに落ちた訳が出ない"
+if grep -q 'pa"ss' "$t/err"; then fail "password を stderr に出した"; fi
+[ ! -e "$t/gtoken" ] || fail "落ちたサインインで token の file を書いた"
+if GLOSSARY_WRITER_PASSWORD_FILE="$t/nope" GLOSSARY_WRITER_TOKEN_FILE="$t/gtoken" GLOSSARY_WRITER_CLIENT_ID_FILE="$t/gclient" \
+  "$here/bin/glossary-mcp-write-headers" > /dev/null 2> "$t/err"; then fail "password の file が無くても 0（glossary-mcp-write-headers）"; fi
+grep -qF "読めない: $t/nope（" "$t/err" || fail "password の file が無い訳に path が出ない（glossary-mcp-write-headers）"
+if GLOSSARY_WRITER_PASSWORD_FILE="$t/gpw" GLOSSARY_WRITER_TOKEN_FILE="$t/gtoken" GLOSSARY_WRITER_CLIENT_ID_FILE="$t/nope" \
+  "$here/bin/glossary-mcp-write-headers" > /dev/null 2> "$t/err"; then fail "app client の id の file が無くても 0"; fi
+
 echo "test: みな通った"

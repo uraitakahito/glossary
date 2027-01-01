@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck bin/export bin/check-fragments bin/pull bin/om-mcp-headers bin/om-mcp-write-headers ci/test.sh ci/docs-build.sh ci/test-docs-build.sh ci/testdata/gs/curl ci/testdata/omw/curl
+        run: shellcheck bin/export bin/check-fragments bin/pull bin/om-mcp-headers bin/om-mcp-write-headers bin/glossary-mcp-headers bin/glossary-mcp-write-headers ci/test.sh ci/docs-build.sh ci/test-docs-build.sh ci/testdata/gs/curl ci/testdata/omw/curl ci/testdata/gsw/curl
       - name: 試験
         run: ci/test.sh
       # 本の作りの検査（ci/docs-build.sh。docs.yml が使う）の試験。偽の mdbook で、ERROR・WARN の行と exit を見る。
