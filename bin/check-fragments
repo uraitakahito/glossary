@@ -39,7 +39,7 @@ for f in "$dir"/*.md; do
   want=$(printf '%s' "$head" | sed -E 's/.* sha256:([0-9a-f]{12}).*/\1/')
   got=$(tail -n +2 "$f" | shasum -a 256 | cut -c1-12)
   if [ "$want" != "$got" ]; then
-    echo "check-fragments: $f: 中身が書き出した物と違う（手で直した？ 直すのは OpenMetadata で、書き出し直して引く）" >&2
+    echo "check-fragments: $f: 中身が書き出した物と違う（手で直した？ 直すのは glossary-server の提案で、書き出し直して引く）" >&2
     status=1
   fi
   if [ -n "$dist" ]; then

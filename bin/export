@@ -7,7 +7,7 @@
 #   bin/export --from <dir>  glossary-server を読まず、<dir>/<用語集>.json（項の並び）から作る（試験用）
 #
 # 書き出す用語集は glossaries.txt に 1 行ずつ（# で始まる行と空の行は読み飛ばす）。行の形:
-#   <用語集>                 断片のリンクは OpenMetadata の文のまま
+#   <用語集>                 断片のリンクは正本の文のまま
 #   <用語集> <本の頁の URL>    その用語集の項をみな並べた本の頁（https://…/<頁>.html か、/ で終わる https://…/<頁>/）。
 #                            断片に書く時、リンクを本の中の形に戻す
 # 読む先（glossary-server の読む口。token は要らない。読めるのは承認された文だけ）:
@@ -21,14 +21,14 @@
 #   Approved でない項（--from の材料にだけ在りうる）の断片は、前に書いた物をそのまま残す。写しに無い項（消した・名を替えた）の断片は消す。
 # - 項の name は、docs の見出しの id にもなるので ^[a-z0-9][a-z0-9-]*$ だけを受ける。親を持つ項（子の項）は受けない。
 #   合わない項があれば、その用語集は何も書かずに 1 で終わる（用語集ごと。glossaries.txt の前の用語集は、もう書いてある）。
-# - リンクの書き戻し（本の頁を書いた用語集の、断片だけ。写しは OpenMetadata の文のまま）。Markdown のリンク ](…) の先を、
+# - リンクの書き戻し（本の頁を書いた用語集の、断片だけ。写しは正本の文のまま）。Markdown のリンク ](…) の先を、
 #   字のまま前から比べて替える（上から順に、初めに当たった物）:
 #     /glossary/<用語集>.<name>（name が写しに在る項）   → #<name>（項はみな本の同じ頁に並ぶ）
 #     <本の頁>#<印>                                     → #<印>
 #     <本の頁と同じ folder>/<頁>.html#<印>                → <頁>.md#<印>（mdBook の原文の形）
 #   本の頁が / で終わる時（Starlight の頁など）、上の「本の頁と同じ folder」はその頁そのもの（https://…/<頁>/）。
-#   ほかの URL は替えない。OpenMetadata の文には、どこから開いても届く上の左の形で書く（docs/src/terms.md）。
-# - 見張り（stderr に並べる。落とさない）: OpenMetadata で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
+#   ほかの URL は替えない。正本の文には、どこから開いても届く上の左の形で書く（docs/src/terms.md）。
+# - 見張り（stderr に並べる。落とさない）: 項の頁で届かないリンク（Approved の項の文の、# で始まる・scheme も / も無い先）と、
 #   本で届かないリンク（書き戻した断片に残った / で始まる・127.0.0.1・localhost の先と、断片の無い項を指す #<name>）。
 # - 書き出さない用語集の守り（この repo は公開。private-glossaries.txt に名を書いた用語集は、この repo に書き出さない）。
 #   書く先が公開の repo の木の時。path は symlink を解いて比べ、次のどれかなら、そう見る:
@@ -200,7 +200,7 @@ build() {
       + (if (.synonyms | length) > 0 then "\n\n別名: " + (.synonyms | join("・")) else "" end)' "$work/term.json" > "$work/body.md"
     sum=$(shasum -a 256 < "$work/body.md" | cut -c1-12)
     {
-      printf '<!-- glossary: %s 版 %s sha256:%s（書き出した物。直すのは OpenMetadata で） -->\n' \
+      printf '<!-- glossary: %s 版 %s sha256:%s（書き出した物。直すのは glossary-server の提案で） -->\n' \
         "$(jq -r .fullyQualifiedName "$work/term.json")" "$(jq -r .version "$work/term.json")" "$sum"
       cat "$work/body.md"
     } > "$work/out/dist/$g/$name.md"
@@ -220,12 +220,12 @@ stale() {
 # 見張り: 届かないリンクを stderr に並べる（落とさない）。
 watch_links() {
   g=$1
-  # OpenMetadata で届かない: Approved の項の文の、# で始まる・scheme も / も無い先
+  # 項の頁で届かない: Approved の項の文の、# で始まる・scheme も / も無い先
   jq -r --arg g "$g" --arg book "" --arg dir "" --argjson names '[]' "$links_jq"'
     .[] | select(.status == "Approved") | .name as $n
     | .description | link_targets[]
     | select(startswith("#") or ((test("^[A-Za-z][A-Za-z0-9+.-]*:") or startswith("/")) | not))
-    | "export: OpenMetadata で届かないリンク: " + $g + "." + $n + " → " + .' "$work/out/terms/$g.json" >&2
+    | "export: 項の頁で届かないリンク: " + $g + "." + $n + " → " + .' "$work/out/terms/$g.json" >&2
   # 本で届かない: 書き出した断片に残った / で始まる・127.0.0.1 の先と、断片の無い項を指す #<name>
   for f in "$work/out/dist/$g"/*.md; do
     [ -e "$f" ] || continue

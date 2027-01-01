@@ -1,6 +1,6 @@
 name: test
 
-# bin/ の script の試験（ci/test.sh。OpenMetadata と GitHub は読まない）と、本の作りの検査の試験（ci/test-docs-build.sh）と shellcheck、dist の断片が頭の行と合うか。
+# bin/ の script の試験（ci/test.sh。glossary-server と GitHub は読まない）と、本の作りの検査の試験（ci/test-docs-build.sh）と shellcheck、dist の断片が頭の行と合うか。
 
 on:
   push:
