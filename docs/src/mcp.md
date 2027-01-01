@@ -26,23 +26,7 @@
 
 ## 用語を直す
 
-TPM メンバーが `roster assign <Key> … --mcp openmetadata-write` で許したメンバーにだけ、書く側の server `openmetadata-write` が渡る（`roster hello` に「書く MCP: openmetadata-write（TPM メンバーが許した…）」の行が出る）。許されていないメンバーは直さない（直す課題なら、TPM メンバーに許しを頼む）。
-
-- **つながるのは、書く利用者を戻した間だけ**: `glossary-writer` は使わない間は無効（[立て方](run.md)の「書く利用者を無効にする・戻す」）。直す前に【ask-devops】で戻してもらい、済んだら無効に戻してもらう。無効の間は、書く側の headersHelper が「login できない」で落ち、`roster hello` に警告が出る（書く道具は使えない）。戻してもらった後にメンバーを起こすか、Claude Code の `/mcp` でつなぎ直す。
-- **直すだけ**: 書く側でも `create_entity`（項を作る）は止めてある。項を作る時に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にした（2026-12-05。台帳 #1052）。新しい項が要る時は、TPM メンバーに伝える（今の道: 書く利用者で REST、reviewers を書かずに作る。作るのは DevOps Engineer メンバーで、作る中身の JSON をメンバーが書いて渡し、DevOps が 1 回の手の中で「reviewers が無いのを確かめる → 書く利用者を戻す → POST → In Review を見る → 無効に戻す」を済ませる。2026-12-06 の t-a2h6 の項 `castlist.actor`）。
-
-- token: `bin/om-mcp-write-headers` が、つなぐ時に書く利用者 `glossary-writer` の password の file で login し、期限 1 時間の PAT を作る。手元の PAT は、期限まで 10 分より長く、OpenMetadata が受ける間だけ使い回す（受けるかは、helper が動くたびに（つなぐ時と、道具が 401・403 を受けた時）、今の利用者を読む GET `/api/v1/users/loggedInUser` を 1 度呼んで見る。作り直す時は、錠を取った後にもう 1 度呼ぶ。401 なら作り直す。届かない時と 401 でない誤りの時は、手元の PAT を返す）。作り直す時は、前の PAT を取り消す。値は `~/.config/glossary/` の file にだけあり、メンバーの Bash と Read からは roster が止める（設定の `protect`）。
-- 道具が 401 になった時（1 時間を過ぎた・ほかの許したメンバーが作り直した・書く利用者を無効にして戻した）は、Claude Code が headersHelper を動かし直し、新しい header で 1 度だけ打ち直す（Claude Code は helper を、つなぐ時と、道具が 401・403 を受けた時に動かす。結果は持たない）。helper が上のとおり作り直すので、そのまま通る。打ち直しも落ちた時（書く利用者が無効の間など）だけ、Claude Code の `/mcp` でつなぎ直す。
-- 守り: 書く口で使えるのは、説明と表示名を直す `patch_entity` だけ（`create_entity` は止めてある）。役 `GlossaryWriter` も、用語集を作る・reviewer を替える・消す、はできない（状態は承認の workflow だけが替える）。直した項は、用語集の reviewer（`ceo`）の承認に回る。
-
-手順（3 手）:
-
-1. 今を読む: `mcp__openmetadata__get_entity_details`（`entityType: "glossaryTerm"`・`fqn`）。
-2. 直す: `mcp__openmetadata-write__patch_entity`（`entityType: "glossaryTerm"`・`fqn`・`patch: "[{\"op\":\"replace\",\"path\":\"/description\",\"value\":\"…\"}]"`）。直せるのは説明（`/description`）と表示名（`/displayName`）だけ。
-3. 承認に回ったのを見る: 1〜2 分後に、手順 1 と同じ道具で `entityStatus` が `In Review` になったのを見てから、「承認に回した」と報告する。2 分待っても `Approved` のままなら、TPM メンバーに知らせる（承認を飛ばしたおそれ）。
-
-- 説明は承認の前にすぐ替わる（版の履歴に残る）。docs への書き出し（`bin/export`）は Approved の項しか断片にしないので、承認まで docs は前の文のまま。
-- **間違えて書いた時**: 前の文（`terms/<用語集>.json` の `description`、か REST の `GET /api/v1/glossaryTerms/<id>/versions/<版>`）で、もう 1 度 `patch_entity` する。その直しも承認に回るので、HUMAN は戻した方を承認する。
+**今は直せない（切り替えの間の凍結）。**用語集の道具を OpenMetadata から glossary-server に切り替えている間、OpenMetadata の用語は直さない。書く側の server `openmetadata-write` は、メンバーに渡さない（server の宣言を外したので、`roster assign --mcp openmetadata-write` で許しても渡らない。設定には、書く道具を止める・書く利用者の秘密の file を守る、の守りだけを残してある）。直したい用語は、TPM メンバーに伝える（切り替えの後に、glossary-server の提案で出す）。
 
 ## つながらない時
 
@@ -55,7 +39,5 @@ TPM メンバーが `roster assign <Key> … --mcp openmetadata-write` で許し
 | `… が 401 を返しました` | token が違う・取り消された。bot `glossary-reader` の token を作り直して file に置く | DevOps Engineer メンバー |
 | `… に届きません`・`答えません` | OpenMetadata が止まっている（[立て方](run.md)の「8808 が応えない時」） | DevOps Engineer メンバー（TPM に相談） |
 | `headersHelper の file がありません` | この repo の clone が ai の config の `folders` の場所に無い | HUMAN |
-| `om-mcp-write-headers: 書く利用者で login できない` | 書く利用者が無効にされているか、password が違う | DevOps Engineer メンバー |
-| `om-mcp-write-headers: PAT を作れない` | 書く利用者の役か OpenMetadata の設定 | DevOps Engineer メンバー |
 
 メンバーは自分では直さず、TPM メンバーに伝える。直ったら、メンバーを起こし直す（動いているメンバーは Claude Code の `/mcp` でつなぎ直せる）。MCP が使えない間も、メンバーのほかの道具は動く。用語は curl と jq で REST を読める。
