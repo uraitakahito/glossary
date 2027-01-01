@@ -1,5 +1,5 @@
 #!/bin/sh
-# bin/export・bin/check-fragments・bin/pull・bin/om-mcp-headers・bin/om-mcp-write-headers の試験（glossary-server・OpenMetadata・GitHub は読まない）。
+# bin/export・bin/check-fragments・bin/pull・bin/glossary-mcp-headers・bin/glossary-mcp-write-headers の試験（glossary-server・IdP・GitHub は読まない）。
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d)
@@ -45,9 +45,9 @@ if PATH="$here/ci/testdata/gs:$PATH" FAKE_CURL_LOG="$log" GLOSSARY_SERVER_URL=ht
 # export: 受けない項（name の字・子の項）があれば何も書かずに 1
 mkdir -p "$t/badraw" "$t/bad"
 echo castlist > "$t/bad/glossaries.txt"
-printf '[{"name": "../x", "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/badraw/castlist.json"
+printf '[{"name": "../x", "status": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/badraw/castlist.json"
 if GLOSSARY_ROOT="$t/bad" "$here/bin/export" --from "$t/badraw" > /dev/null 2>&1; then fail "name の字を受けた"; fi
-printf '[{"name": "child", "fullyQualifiedName": "castlist.parent.child", "parent": {"name": "parent"}, "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/badraw/castlist.json"
+printf '[{"name": "child", "fullyQualifiedName": "castlist.parent.child", "parent": {"name": "parent"}, "status": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/badraw/castlist.json"
 if GLOSSARY_ROOT="$t/bad" "$here/bin/export" --from "$t/badraw" > /dev/null 2>&1; then fail "子の項を受けた"; fi
 [ ! -e "$t/bad/terms" ] || fail "受けない項で写しを書いた"
 
@@ -106,7 +106,7 @@ cp "$here/bin/export" "$t/pub/bin/export"
 echo hidden-app > "$t/pub/private-glossaries.txt"
 printf 'castlist\nhidden-app\n' > "$t/pub/glossaries.txt"
 cp "$here/ci/testdata/raw/castlist.json" "$t/pubraw/castlist.json"
-printf '[{"name": "term-x", "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/hidden-app.json"
+printf '[{"name": "term-x", "status": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/hidden-app.json"
 # 一覧の名を glossaries.txt に書くと、何も書かずに 1（前の行の用語集も書かない）
 if "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2> "$t/pub.err"; then fail "書き出さない用語集を公開の repo に書いた"; fi
 grep -q '^export: hidden-app は書き出さない用語集' "$t/pub.err" || fail "書き出さない用語集の訳が出ない"
@@ -130,7 +130,7 @@ echo hidden-app > "$t/pub2/sub/glossaries.txt"
 echo hidden-app > "$t/pub2/private-glossaries.txt"
 if GLOSSARY_ROOT="$t/pub2" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "別の clone への書き出しが通った"; fi
 if GLOSSARY_ROOT="$t/pub2/sub" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "別の clone の中の folder への書き出しが通った"; fi
-printf '[{"name": "term-y", "entityStatus": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/other-app.json"
+printf '[{"name": "term-y", "status": "Approved", "version": 0.1, "description": "d"}]\n' > "$t/pubraw/other-app.json"
 echo other-app > "$t/pub2/glossaries.txt"
 echo other-app > "$t/pub2/private-glossaries.txt"
 if GLOSSARY_ROOT="$t/pub2" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "書く先の一覧だけに在る名を通した"; fi
@@ -143,10 +143,10 @@ GLOSSARY_ROOT="$t/priv" "$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fa
 # 公開の用語集の項（承認待ちも）に、書き出さない用語集の項の名が出ていれば、その用語集を書かずに 1（リンクの先・説明の字・別名・表示名）
 echo castlist > "$t/pub/glossaries.txt"
 for leak in \
-  '{"name": "term-a", "entityStatus": "In Review", "version": 0.1, "description": "[x](/glossary/hidden-app.term-x) を見る"}' \
-  '{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "hidden-app.term-x と同じ"}' \
-  '{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "d", "synonyms": ["hidden-app.term-x"]}' \
-  '{"name": "term-a", "displayName": "hidden-app.term-x", "entityStatus": "Approved", "version": 0.1, "description": "d"}'; do
+  '{"name": "term-a", "status": "In Review", "version": 0.1, "description": "[x](/glossary/hidden-app.term-x) を見る"}' \
+  '{"name": "term-a", "status": "Approved", "version": 0.1, "description": "hidden-app.term-x と同じ"}' \
+  '{"name": "term-a", "status": "Approved", "version": 0.1, "description": "d", "synonyms": ["hidden-app.term-x"]}' \
+  '{"name": "term-a", "displayName": "hidden-app.term-x", "status": "Approved", "version": 0.1, "description": "d"}'; do
   printf '[%s]\n' "$leak" > "$t/pubraw/castlist.json"
   if "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2> "$t/pub.err"; then fail "書き出さない用語集の項の名を公開の写しに書いた: $leak"; fi
   grep -q '書き出さない用語集 hidden-app の項の名' "$t/pub.err" || fail "項の名の訳が出ない: $leak"
@@ -154,12 +154,12 @@ for leak in \
   [ ! -e "$t/pub/terms" ] || fail "項の名が出た用語集の写しを書いた: $leak"
 done
 # 当たらない形: 用語集の名だけ・ほかの語の一部・文の終わりの点
-printf '[{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "hidden-app のこと。my-hidden-app.x は別物。URL は hidden-app. で終わる"}]\n' > "$t/pubraw/castlist.json"
+printf '[{"name": "term-a", "status": "Approved", "version": 0.1, "description": "hidden-app のこと。my-hidden-app.x は別物。URL は hidden-app. で終わる"}]\n' > "$t/pubraw/castlist.json"
 "$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fail "書き出さない用語集の名だけの文で止まった"
 [ -e "$t/pub/dist/castlist/term-a.md" ] || fail "守りを通った断片が無い"
 # 一覧の file が無ければ、守りは何も止めない（今の書き出しのまま）。一覧の行が合わなければ止まる
 rm "$t/pub/private-glossaries.txt"
-printf '[{"name": "term-a", "entityStatus": "Approved", "version": 0.1, "description": "hidden-app.term-x"}]\n' > "$t/pubraw/castlist.json"
+printf '[{"name": "term-a", "status": "Approved", "version": 0.1, "description": "hidden-app.term-x"}]\n' > "$t/pubraw/castlist.json"
 "$t/pub/bin/export" --from "$t/pubraw" > /dev/null || fail "一覧の無い repo で止まった"
 echo 'Bad Name' > "$t/pub/private-glossaries.txt"
 if "$t/pub/bin/export" --from "$t/pubraw" > /dev/null 2>&1; then fail "一覧の合わない名を受けた"; fi
@@ -201,63 +201,6 @@ printf '{"version": "v1", "dir": "/tmp/abs", "terms": []}\n' > "$t/use/absdir.js
 if (cd "$t/use" && "$here/bin/pull" absdir.json > /dev/null 2>&1); then fail "pull が絶対 path の dir を受けた"; fi
 printf '{"version": "v1", "dir": "d", "terms": ["castlist/../x"]}\n' > "$t/use/badterm.json"
 if (cd "$t/use" && "$here/bin/pull" badterm.json > /dev/null 2>&1); then fail "pull が合わない項の名を受けた"; fi
-
-# om-mcp-headers: token の file から header の JSON を出す。file が無い・空・空白入り・" 入りは 1 で、stderr に値を出さない
-printf 'aaa.bbb-c_d.e\n' > "$t/jwt"
-[ "$(GLOSSARY_OM_TOKEN_FILE="$t/jwt" "$here/bin/om-mcp-headers")" = '{"Authorization": "Bearer aaa.bbb-c_d.e"}' ] || fail "om-mcp-headers の JSON"
-GLOSSARY_OM_TOKEN_FILE="$t/jwt" "$here/bin/om-mcp-headers" | jq -e '.Authorization | startswith("Bearer ")' > /dev/null || fail "om-mcp-headers の出力が JSON でない"
-if GLOSSARY_OM_TOKEN_FILE="$t/nope" "$here/bin/om-mcp-headers" > /dev/null 2>&1; then fail "om-mcp-headers が無い file で 0"; fi
-# どの locale でも、訳に file の path がそのまま出る（macOS の /bin/sh の bash 3.2 は、UTF-8 の locale で $f の直後の全角の字を変数の名に読む）
-for loc in C en_US.UTF-8; do
-  if LC_ALL=$loc GLOSSARY_OM_TOKEN_FILE="$t/nope" /bin/sh "$here/bin/om-mcp-headers" > /dev/null 2> "$t/err"; then fail "om-mcp-headers が無い file で 0（${loc}）"; fi
-  grep -qF "読めない: $t/nope（" "$t/err" || fail "om-mcp-headers の訳に file の path が出ない（${loc}）"
-done
-: > "$t/empty"
-if GLOSSARY_OM_TOKEN_FILE="$t/empty" "$here/bin/om-mcp-headers" > /dev/null 2>&1; then fail "om-mcp-headers が空の file で 0"; fi
-for bad in 'aa bb' 'aa"bb' 'aa\\bb' "$(printf 'aa\rbb')"; do
-  printf '%s\n' "$bad" > "$t/badjwt"
-  if GLOSSARY_OM_TOKEN_FILE="$t/badjwt" "$here/bin/om-mcp-headers" > /dev/null 2> "$t/err"; then fail "om-mcp-headers が合わない token を受けた: $bad"; fi
-  if grep -qF "$bad" "$t/err"; then fail "om-mcp-headers が token の値を stderr に出した"; fi
-done
-
-# om-mcp-write-headers: PAT が無ければ login して作り、使い回し、期限の 10 分前に作り直して前の PAT を取り消す。値を引数に載せない
-printf 'pass word\n' > "$t/pw"
-w() { PATH="$here/ci/testdata/omw:$PATH" FAKE_CURL_LOG="$t/wlog" FAKE_STATE="$t/wstate" GLOSSARY_OM_URL=http://om.test \
-  GLOSSARY_OM_WRITER_PASSWORD_FILE="$t/pw" GLOSSARY_OM_WRITER_PAT_FILE="$t/pat" "$here/bin/om-mcp-write-headers"; }
-[ "$(w)" = '{"Authorization": "Bearer pat.jwt.1"}' ] || fail "om-mcp-write-headers が PAT を作らない"
-[ -n "$(find "$t/pat" -perm 600)" ] || fail "PAT の file が 600 でない"
-[ "$(jq -r .id "$t/pat")" = id-1 ] || fail "PAT の id を控えていない"
-[ "$(w)" = '{"Authorization": "Bearer pat.jwt.1"}' ] || fail "om-mcp-write-headers が PAT を使い回さない"
-[ "$(cat "$t/wstate")" = 1 ] || fail "期限の内に PAT を作り直した"
-jq '.expiry = (now * 1000 + 60000 | floor)' "$t/pat" > "$t/pat.tmp" && mv "$t/pat.tmp" "$t/pat"
-[ "$(w)" = '{"Authorization": "Bearer pat.jwt.2"}' ] || fail "期限の近い PAT を作り直さない"
-grep -qx 'id-1' "$t/wstate.revoked" || fail "前の PAT を取り消さない"
-if grep -q -e 'pass' -e 'cGFzcyB3b3Jk' -e 'login.jwt' -e 'pat.jwt' "$t/wlog"; then fail "password か token が curl の引数に載った"; fi
-# 1 分より古い錠（落ちた作り直しの残り）は消して作り直す
-jq '.expiry = (now * 1000 + 60000 | floor)' "$t/pat" > "$t/pat.tmp" && mv "$t/pat.tmp" "$t/pat"
-mkdir "$t/pat.lock" && touch -t 202001010000 "$t/pat.lock"
-[ "$(w)" = '{"Authorization": "Bearer pat.jwt.3"}' ] || fail "古い錠で作り直さない"
-[ ! -e "$t/pat.lock" ] || fail "錠が残った"
-# OpenMetadata が手元の PAT を断れば（401。書く利用者を無効にして戻した後など）、期限の内でも作り直し、前の PAT を取り消す
-: > "$t/wstate.checks"
-echo pat.jwt.3 > "$t/wstate.dead"
-[ "$(w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "断られた PAT を作り直さない"
-grep -qx 'id-3' "$t/wstate.revoked" || fail "断られた PAT を取り消さない"
-[ "$(cat "$t/wstate.checks")" = 2 ] || fail "確かめの数（錠の前と後で 1 度ずつ）: $(cat "$t/wstate.checks")"
-[ "$(w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "作り直した PAT を使い回さない"
-# 確かめが届かない時は、手元の PAT を返し、作り直さない
-[ "$(FAKE_CHECK_DOWN=1 w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "届かない時に手元の PAT を返さない"
-[ "$(cat "$t/wstate")" = 4 ] || fail "届かない時に PAT を作り直した"
-# 401 でない誤り（500 など）も、手元の PAT を返し、作り直さない
-[ "$(FAKE_CHECK_CODE=500 w)" = '{"Authorization": "Bearer pat.jwt.4"}' ] || fail "500 の時に手元の PAT を返さない"
-[ "$(cat "$t/wstate")" = 4 ] || fail "500 の時に PAT を作り直した"
-if grep -q -e 'pass' -e 'cGFzcyB3b3Jk' -e 'login.jwt' -e 'pat.jwt' "$t/wlog"; then fail "password か token が curl の引数に載った（確かめ）"; fi
-rm "$t/pat"
-if FAKE_LOGIN_FAIL=1 w > /dev/null 2> "$t/err"; then fail "login に落ちても 0"; fi
-grep -q 'login できない' "$t/err" || fail "login に落ちた訳が出ない"
-if GLOSSARY_OM_WRITER_PASSWORD_FILE="$t/nope" PATH="$here/ci/testdata/omw:$PATH" FAKE_CURL_LOG="$t/wlog" FAKE_STATE="$t/wstate" \
-  GLOSSARY_OM_WRITER_PAT_FILE="$t/pat" "$here/bin/om-mcp-write-headers" > /dev/null 2> "$t/err"; then fail "password の file が無くても 0"; fi
-grep -qF "読めない: $t/nope（" "$t/err" || fail "password の file が無い訳に path が出ない"
 
 # glossary-mcp-headers: 読む口は token が要らない。空の header の JSON を出す
 [ "$("$here/bin/glossary-mcp-headers")" = '{}' ] || fail "glossary-mcp-headers の JSON"

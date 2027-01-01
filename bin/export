@@ -182,7 +182,7 @@ build() {
         fullyQualifiedName: ($g + "." + .name),
         name,
         displayName: (.displayName // .name),
-        status: (.entityStatus // .status),
+        status,
         version: (.version | tostring),
         synonyms: ((.synonyms // []) | sort),
         description: (.description // "")
