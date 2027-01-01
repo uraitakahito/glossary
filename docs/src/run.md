@@ -36,7 +36,7 @@
 | `openmetadata-ceo-password` | HUMAN の利用者 `ceo` の password | 画面で承認する |
 | `openmetadata-pm-password` | 前の reviewer の利用者 `pm` の password | 承認の履歴を見る時だけ |
 | `openmetadata-writer-password` | 書く利用者 `glossary-writer` の password | 用語を移す・足す時だけ |
-| `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | 断片の書き出し |
+| `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | MCP の読む口（`bin/om-mcp-headers`）。断片の書き出し（`bin/export`）は、glossary-server の読む口を読むので使わない |
 
 server が DB に入る利用者（`openmetadata_user`）の password は、image の既定のままにした（DB は `-p` で出さず、host にも LAN にも出ないため）。替える時は `openmetadata.env` に `DB_USER_PASSWORD` を足し、DB の側の利用者の password も同じに替える。
 
