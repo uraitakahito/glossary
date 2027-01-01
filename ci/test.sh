@@ -267,7 +267,9 @@ printf 'pa"ss\\word\n' > "$t/gpw"
 printf 'client123\n' > "$t/gclient"
 # サインインを断らせる時は gfail=1（関数の前の代入は、POSIX の sh では関数の後も残るので、ここで渡し直す）。
 gfail=
-g() { PATH="$here/ci/testdata/gsw:$PATH" FAKE_CURL_LOG="$t/glog" FAKE_STATE="$t/gstate" FAKE_LOGIN_FAIL="$gfail" GLOSSARY_IDP_URL=http://idp.test \
+gdown=
+gcode=
+g() { PATH="$here/ci/testdata/gsw:$PATH" FAKE_CURL_LOG="$t/glog" FAKE_STATE="$t/gstate" FAKE_LOGIN_FAIL="$gfail" FAKE_CHECK_DOWN="$gdown" FAKE_CHECK_CODE="$gcode" GLOSSARY_IDP_URL=http://idp.test GLOSSARY_SERVER_URL=http://gs.test \
   GLOSSARY_WRITER_PASSWORD_FILE="$t/gpw" GLOSSARY_WRITER_TOKEN_FILE="$t/gtoken" GLOSSARY_WRITER_CLIENT_ID_FILE="$t/gclient" "$here/bin/glossary-mcp-write-headers"; }
 [ "$(g)" = '{"Authorization": "Bearer access.jwt.1"}' ] || fail "glossary-mcp-write-headers が token を取らない"
 [ -n "$(find "$t/gtoken" -perm 600)" ] || fail "token の file が 600 でない"
@@ -283,6 +285,24 @@ jq '.expiry = (now + 60 | floor)' "$t/gtoken" > "$t/gtoken.tmp" && mv "$t/gtoken
 mkdir "$t/gtoken.lock" && touch -t 202001010000 "$t/gtoken.lock"
 [ "$(g)" = '{"Authorization": "Bearer access.jwt.3"}' ] || fail "古い錠で取り直さない"
 [ ! -e "$t/gtoken.lock" ] || fail "錠が残った（glossary-mcp-write-headers）"
+# glossary-server が手元の token を断れば（401。IdP の鍵・利用者を作り直した後など）、期限の内でも取り直す
+: > "$t/gstate.checks"
+echo access.jwt.3 > "$t/gstate.dead"
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.4"}' ] || fail "断られた token を取り直さない"
+[ "$(cat "$t/gstate.checks")" = 2 ] || fail "確かめの数（錠の前と後で 1 度ずつ。glossary-mcp-write-headers）: $(cat "$t/gstate.checks")"
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.4"}' ] || fail "取り直した token を使い回さない"
+# 確かめが届かない時・401 でない誤り（500 など）の時は、手元の token を返し、取り直さない
+gdown=1
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.4"}' ] || fail "届かない時に手元の token を返さない"
+gdown=
+gcode=500
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.4"}' ] || fail "500 の時に手元の token を返さない"
+gcode=
+[ "$(cat "$t/gstate")" = 4 ] || fail "届かない・500 の時に token を取り直した"
+if grep -q -e 'pa"ss' -e 'access.jwt' "$t/glog"; then fail "password か token が curl の引数に載った（確かめ）"; fi
+# 改行の混じった token の控えは使わない（行ごとの照らしでは通ってしまう形）
+printf '{"token":"aaa\\nbbb\" x","expiry":%s}' "$(($(date +%s) + 3600))" > "$t/gtoken"
+[ "$(g)" = '{"Authorization": "Bearer access.jwt.5"}' ] || fail "形の合わない token の控えを使った"
 # サインインできない・file が無い時は 1 で、訳を出す（値は出さない）
 rm "$t/gtoken"
 gfail=1

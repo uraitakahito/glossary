@@ -31,7 +31,7 @@ TPM メンバーが `roster assign <Key> … --mcp glossary-server-write` で許
 
 - **提案だけでは、何も替わらない**: 読む口の文が替わるのは、HUMAN が承認した時（版が 0.1 上がる）。docs への書き出し（`bin/export`）も、承認された文だけを読む。
 - **作る・直す・消す・戻すのどれも提案で出せる**（`kind` は `term_create`・`term_update`・`term_delete`・`term_restore`）。用語集の表示名と説明を直す提案は MCP に無い（要る時は TPM メンバーに伝える）。
-- token: `bin/glossary-mcp-write-headers` が、つなぐ時に共用の書く利用者 `glossary-writer` の password の file で IdP にサインインし、access token（寿命 1 時間）を取る。手元の控えは、期限まで 5 分より長い間だけ使い回す。値は `~/.config/glossary-server/writer/` の file にだけあり、メンバーの Bash と Read からは roster が止める（設定の `protect`）。
+- token: `bin/glossary-mcp-write-headers` が、つなぐ時に共用の書く利用者 `glossary-writer` の password の file で IdP にサインインし、access token（寿命 1 時間）を取る。手元の控えは、期限まで 5 分より長く、glossary-server が受ける間だけ使い回す（受けるかは、helper が動くたびに、今の主体を読む GET `/api/caller` を 1 度呼んで見る。401 なら取り直す。届かない時と 401 でない誤りの時は、手元の控えを返す）。値は `~/.config/glossary-server/writer/` の file にだけあり、メンバーの Bash と Read からは roster が止める（設定の `protect`）。
 - 守り: `glossary-writer` が持つのは、用語集ごとの編集（提案を出す・自分の提案を取り下げる）だけ。承認の権限は無く、出した者は自分の提案を承認できない（glossary-server が断る）。誰が出したかは、どのメンバーの提案も `glossary-writer` と記録されるので、`note` に自分の session の名を書く。
 
 手順（3 手）:
@@ -63,7 +63,7 @@ TPM メンバーが `roster assign <Key> … --mcp glossary-server-write` で許
 | `glossary-mcp-write-headers: … の file が読めない` | 下の表の file を置く（mode 600） | DevOps Engineer メンバー |
 | `glossary-mcp-write-headers: 書く利用者でサインインできない` | password か app client の id が違う・IdP の app client が password のサインインを許していない | DevOps Engineer メンバー |
 | `glossary-mcp-write-headers: IdP（…）に届かない` | IdP が止まっている | DevOps Engineer メンバー（TPM に相談） |
-| 道具が `401 Unauthorized` を返す | token が切れた。Claude Code が headersHelper を動かし直して 1 度打ち直すので、ふつうは通る。続く時は `/mcp` でつなぎ直す | メンバー |
+| 道具が `401 Unauthorized` を返す | token が切れたか、断られた。Claude Code が headersHelper を動かし直して 1 度打ち直し、helper が token を取り直すので、ふつうは通る。続く時は `/mcp` でつなぎ直す。それでも続けば TPM メンバーに伝える | メンバー |
 | 道具が `403 Forbidden` を返す | `glossary-writer` に、その用語集の編集が付いていない（authzdesk の画面で付ける） | HUMAN |
 | 道具が `503` を返す | glossary-server に書く口の設定が渡っていないか、authzdesk に届かない | DevOps Engineer メンバー |
 
