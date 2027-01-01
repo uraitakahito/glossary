@@ -1,10 +1,10 @@
 # 用語を書き出す・引く
 
-用語の正本は OpenMetadata（[立て方](run.md)）。この repo は、承認済みの用語を書き出して版の tag で出し、使う側の repo は版を決めて引く。
+用語の正本は glossary-server（[本](https://uraitakahito.github.io/glossary-server/)。手元の口は `http://127.0.0.1:8815`）。この repo は、承認済みの用語を書き出して版の tag で出し、使う側の repo は版を決めて引く。
 
 ```text
-OpenMetadata（承認済みの項）
-   │ bin/export（手元で。読むだけの bot の token）
+glossary-server（承認済みの項）
+   │ bin/export（手元で。読む口。token は要らない）
    ▼
 この repo: terms/<用語集>.json（写し）・dist/<用語集>/<name>.md（断片） → PR → merge → tag v<数>
    │ bin/pull（使う側の repo で。版を決めて）
@@ -16,7 +16,7 @@ OpenMetadata（承認済みの項）
 
 用語を OpenMetadata で足す・直して、reviewer（HUMAN）が承認した後に:
 
-1. `bin/export` を打つ（OpenMetadata を読み、`terms/` と `dist/` を書き直す）。書き出す用語集は `glossaries.txt`（1 行に `<用語集>` か `<用語集> <本の頁の URL>`。下の「説明の中のリンク」）。
+1. `bin/export` を打つ（glossary-server の読む口を読み、`terms/` と `dist/` を書き直す）。書き出す用語集は `glossaries.txt`（1 行に `<用語集>` か `<用語集> <本の頁の URL>`。下の「説明の中のリンク」）。
 2. 差を見て PR を出す。写し `terms/<用語集>.json` の差が、OpenMetadata で変わった物。
 3. merge したら、版の tag を打つ（[release を出す](release.md)）。
 
@@ -24,7 +24,7 @@ OpenMetadata（承認済みの項）
 - 項の name は `^[a-z0-9][a-z0-9-]*$`（docs の見出しの id と同じ字）だけを受け、親を持つ項（子の項）も受けない。合わない項があれば、何も書かずに 1 で終わる。
 - token は curl の設定の file（mode 600）にだけ書いて `-K` で渡す（process の引数に載せない）。
 - 断片の頭の行に、項の FQN・OpenMetadata の版・中身の写し（SHA-256 の頭 12 字）を書く。**断片を手で直さない**（直すのは OpenMetadata で）。CI（`test.yml`）と使う側の検査が、頭の行と中身が合わない断片を見つける。
-- `bin/export --check` は、書かずに OpenMetadata と repo の差を見る（差があれば 1）。GitHub の CI は手元の OpenMetadata を読めないので、手元で打つ。
+- `bin/export --check` は、書かずに glossary-server と repo の差を見る（差があれば 1）。GitHub の CI は手元の glossary-server を読めないので、手元で打つ。読む先は `GLOSSARY_SERVER_URL`（既定 `http://127.0.0.1:8815`）。
 - 写しは OpenMetadata の JSON の一覧から作る（OpenMetadata の CSV の書き出しの道 `…/export` は、2.1.1 の手元の構えで答えが返らなかった）。
 
 断片の形:
