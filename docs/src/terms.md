@@ -58,7 +58,7 @@ glossary-server（承認済みの項）
 - `bin/export` は、項の頁で届かないリンク（`#…`・相対）と、本で届かないリンク（書き戻した後に残った `/…`・`127.0.0.1`・`localhost`、断片の無い項を指す `#name`）を stderr に並べる（落とさない）。
 - 本の頁が `/` で終わる時（Starlight の頁など。`https://uraitakahito.github.io/roster/glossary/`）は、表の「本の用語集の頁」は `https://…/<頁>/#<印>` の形で、「本のほかの頁」は書き戻さない（その頁そのものを folder とみなすので、ほかの頁は当たらない。full URL のまま断片に残る）。
 - 使う側が本の頁の名や folder を替える時は、`glossaries.txt` の URL と、正本の説明の URL も直す。
-- 項の頁（`/glossary/<用語集>.<name>`）は、前の道具 OpenMetadata を止めた後、用語集の画面（glossary-view）ができるまで開けない（[この本の頭](index.md)）。書く形は替えない。
+- 項の頁（`/glossary/<用語集>.<name>`）は、前の道具 OpenMetadata を止めたので、用語集の画面（glossary-view）ができるまで開けない（[この本の頭](index.md)）。書く形は替えない。
 
 ## 公開しない用語集
 

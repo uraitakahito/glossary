@@ -5,7 +5,7 @@
     "checks": [
       {
         "name": "shellcheck",
-        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/om-mcp-headers", "bin/om-mcp-write-headers", "bin/glossary-mcp-headers", "bin/glossary-mcp-write-headers", "ci/test.sh", "ci/docs-build.sh", "ci/test-docs-build.sh", "ci/testdata/gs/curl", "ci/testdata/omw/curl", "ci/testdata/gsw/curl"],
+        "run": ["shellcheck", "bin/export", "bin/check-fragments", "bin/pull", "bin/glossary-mcp-headers", "bin/glossary-mcp-write-headers", "ci/test.sh", "ci/docs-build.sh", "ci/test-docs-build.sh", "ci/testdata/gs/curl", "ci/testdata/gsw/curl"],
       },
       {
         "name": "test",
@@ -51,78 +51,6 @@
         "~/.config/glossary-server/glossary-cli-token.json",
         "~/.config/glossary-server/server/glossary-authzdesk-key",
       ],
-    },
-    // 前の道具 OpenMetadata の MCP の読む側は渡さない（2027-01 の切り替えから。glossary-server で承認した後は、OpenMetadata の口が古い文を返すため）。
-    // 守りだけの項: OpenMetadata を片付けるまで、もう起きているメンバーの書く道具を止めておく。
-    "openmetadata": {
-      "deny": ["create_entity", "patch_entity", "create_lineage", "create_test_case"],
-    },
-    // 書く側は渡さない（2027-01 の切り替えの凍結から。用語集の道具を glossary-server に切り替える間、OpenMetadata の用語は直さない）。
-    // url と headersHelper を外した守りだけの項: 書く道具を止め、書く利用者の秘密の file を、どのメンバーの Bash・Read からも止める（file は OpenMetadata を片付けるまで残る）。
-    "openmetadata-write": {
-      "deny": ["create_entity", "patch_entity", "create_lineage", "create_test_case"],
-      "protect": ["~/.config/glossary/openmetadata-writer-password", "~/.config/glossary/openmetadata-writer-pat"],
-    },
-  },
-  "infra": {
-    // 用語集の道具 OpenMetadata（docs/src/run.md）。並べて動くメンバーと HUMAN が用語を読み書きするので、
-    // 起こす・止める・版を上げるのは「TPM に相談」（guard: tpm。DevOps Engineer メンバーだけが打てる）。
-    // volume を消すと、用語と承認の履歴が戻らない（用語の写しは terms/ にもあるが、承認の Task と版の履歴は DB にだけある）。
-    // container: openmetadata.box（server。127.0.0.1:8808 → 8585）・openmetadata-db.box（DB）・openmetadata-search.box（検索 engine）・
-    // openmetadata-migrate.box（起こすたびに 1 度流れて終わる migrate）。network は default（2026-12-05 に自前の network openmetadata から移した。#993）。volume は openmetadata-db-data-v1・openmetadata-search-data-v1。
-    // 名は DevOps Engineer メンバーが立てる時に替えてよい（替えたら、ここも同じ PR で直す）。
-    // roster の guard の当て方は roster の docs-site の設定のページの「環境の手続き」（末尾の * は前方一致。
-    // 名を宣言した container と volume を的にする命令は、ここに無い動詞でも止まる。読むだけの logs・inspect・stats・ls は通る）。
-    "openmetadata": {
-      "guard": "tpm",
-      "match": [
-        "--name openmetadata.box",
-        "container start openmetadata.box",
-        "container stop openmetadata.box",
-        "container kill openmetadata.box",
-        "container delete openmetadata.box",
-        "container rm openmetadata.box",
-        "--name openmetadata-db.box",
-        "container start openmetadata-db.box",
-        "container stop openmetadata-db.box",
-        "container kill openmetadata-db.box",
-        "container delete openmetadata-db.box",
-        "container rm openmetadata-db.box",
-        "--name openmetadata-search.box",
-        "container start openmetadata-search.box",
-        "container stop openmetadata-search.box",
-        "container kill openmetadata-search.box",
-        "container delete openmetadata-search.box",
-        "container rm openmetadata-search.box",
-        "--name openmetadata-migrate.box",
-        "container start openmetadata-migrate.box",
-        "container stop openmetadata-migrate.box",
-        "container kill openmetadata-migrate.box",
-        "container delete openmetadata-migrate.box",
-        "container rm openmetadata-migrate.box",
-        "container volume delete openmetadata-db-data*",
-        "container volume rm openmetadata-db-data*",
-        "-v openmetadata-db-data*",
-        "container v delete openmetadata-db-data*",
-        "container v rm openmetadata-db-data*",
-        "container volume delete openmetadata-search-data*",
-        "container volume rm openmetadata-search-data*",
-        "-v openmetadata-search-data*",
-        "container v delete openmetadata-search-data*",
-        "container v rm openmetadata-search-data*",
-      ],
-      // host を起こし直した後などに止まっていれば、HUMAN が打つ roster setup が、この順に起こす（起こすだけ。作らない・版を上げない）。
-      // migrate は起こすたびに 1 度流れて終わる物で、同じ版で起こし直す時は要らないので入れない。
-      "start": ["openmetadata-db.box", "openmetadata-search.box", "openmetadata.box"],
-      // 前の物が受け付けるまで待ってから、次を起こす（path 無しは TCP でつながるか、有りは GET が 200 か。port は container の中の物で、host には出していない）。
-      // 検索は、条件を付けないと red（index を読み戻す途中）でも 200 を返す。yellow に届かなければ 408 になる（timeout は roster の 1 回の GET の上限 5 秒より短く）。
-      // 2026-12-16 の起こし直しでは、DB が約 2 秒、検索が約 15 秒、server が約 15 秒で答えた。host を起こし直した直後は遅くなるので、長めに取る。
-      "ready": {
-        "openmetadata-db.box": { "port": 3306, "seconds": 120 },
-        "openmetadata-search.box": { "port": 9200, "path": "/_cluster/health?wait_for_status=yellow&timeout=1s", "seconds": 120 },
-      },
-      "healthz": "http://127.0.0.1:8808/api/v1/system/health",
-      "healthzSeconds": 120,
     },
   },
 }

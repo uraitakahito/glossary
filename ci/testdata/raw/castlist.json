@@ -2,7 +2,7 @@
  {
   "name": "turn-b",
   "displayName": "回 B",
-  "entityStatus": "In Review",
+  "status": "In Review",
   "version": 0.2,
   "synonyms": [],
   "description": "まだ承認されていない項。",
@@ -11,7 +11,7 @@
  {
   "name": "term-a",
   "displayName": "語 A",
-  "entityStatus": "Approved",
+  "status": "Approved",
   "version": 0.3,
   "synonyms": [
    "b-alias",
