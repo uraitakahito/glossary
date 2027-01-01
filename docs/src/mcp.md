@@ -80,7 +80,3 @@ TPM メンバーが `roster assign <Key> … --mcp glossary-server-write` で許
 | `~/.config/glossary-server/writer/glossary-writer-token` | access token と期限の控え | `bin/glossary-mcp-write-headers` |
 | `~/.config/glossary-server/glossary-cli-token.json` | 承認する人の CLI の控え | glossary-server の CLI（HUMAN のサインイン） |
 | `~/.config/glossary-server/server/glossary-authzdesk-key` | glossary-server が authzdesk に訊く鍵 | DevOps Engineer メンバー |
-
-## 切り替えの間（OpenMetadata の MCP）
-
-前の道具 OpenMetadata（[立て方](run.md)）の MCP の宣言 `mcp.openmetadata`（読むだけ。`bin/om-mcp-headers` が `~/.config/glossary/openmetadata-reader-token` から token を読む）は、切り替えが済むまで残してある。用語を読む・直すのは、上の glossary-server の道具でする。OpenMetadata には書かない（書く側の宣言は外した）。

@@ -52,13 +52,10 @@
         "~/.config/glossary-server/server/glossary-authzdesk-key",
       ],
     },
-    // 用語集の正本 OpenMetadata の組み込みの MCP（2.1.1 は既定で有効）。読むだけの bot の token でつなぐ（bin/om-mcp-headers が file から読む）。
-    // deny は、tools/list で readOnlyHint が false の道具（2.1.1 の 4 つ）。版を上げたら見直す（docs/src/run.md の「止める・起こし直す」）。
+    // 前の道具 OpenMetadata の MCP の読む側は渡さない（2027-01 の切り替えから。glossary-server で承認した後は、OpenMetadata の口が古い文を返すため）。
+    // 守りだけの項: OpenMetadata を片付けるまで、もう起きているメンバーの書く道具を止めておく。
     "openmetadata": {
-      "url": "http://127.0.0.1:8808/mcp",
-      "headersHelper": "bin/om-mcp-headers",
       "deny": ["create_entity", "patch_entity", "create_lineage", "create_test_case"],
-      "doc": "docs/src/mcp.md",
     },
     // 書く側は渡さない（2027-01 の切り替えの凍結から。用語集の道具を glossary-server に切り替える間、OpenMetadata の用語は直さない）。
     // url と headersHelper を外した守りだけの項: 書く道具を止め、書く利用者の秘密の file を、どのメンバーの Bash・Read からも止める（file は OpenMetadata を片付けるまで残る）。
