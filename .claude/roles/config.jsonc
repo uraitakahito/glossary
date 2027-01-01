@@ -33,17 +33,10 @@
       "deny": ["create_entity", "patch_entity", "create_lineage", "create_test_case"],
       "doc": "docs/src/mcp.md",
     },
-    // 書く側: 書く利用者 glossary-writer の PAT（期限 1 時間）でつなぐ。bin/om-mcp-write-headers が控えを使い回し、期限が近いか OpenMetadata が断れば（401）作り直す。
-    // optIn: TPM メンバーが roster assign --mcp openmetadata-write で許したメンバー（用語を直す課題のメンバー）にだけ渡す。
-    // glossary-writer は使わない間は無効なので、つながるのは DevOps Engineer メンバーが戻した間だけ（run.md の「書く利用者を無効にする・戻す」）。
-    // 直すだけ: 項を作る create_entity も止める（作る時に reviewers に自分を書くと、承認を飛ばせた。台帳 #1052）。直した項は ceo の承認に回る（In Review）。
-    // protect: 書く利用者の秘密を、どのメンバーの Bash・Read からも止める（DevOps Engineer メンバーの Bash は通す。字を替えれば回れる守り）。
+    // 書く側は渡さない（2027-01 の切り替えの凍結から。用語集の道具を glossary-server に切り替える間、OpenMetadata の用語は直さない）。
+    // url と headersHelper を外した守りだけの項: 書く道具を止め、書く利用者の秘密の file を、どのメンバーの Bash・Read からも止める（file は OpenMetadata を片付けるまで残る）。
     "openmetadata-write": {
-      "url": "http://127.0.0.1:8808/mcp",
-      "headersHelper": "bin/om-mcp-write-headers",
-      "deny": ["create_entity", "create_lineage", "create_test_case"],
-      "doc": "docs/src/mcp.md",
-      "optIn": true,
+      "deny": ["create_entity", "patch_entity", "create_lineage", "create_test_case"],
       "protect": ["~/.config/glossary/openmetadata-writer-password", "~/.config/glossary/openmetadata-writer-pat"],
     },
   },
