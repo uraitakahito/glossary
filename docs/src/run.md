@@ -33,7 +33,7 @@
 | `openmetadata.env` | `FERNET_KEY`・`JWT_KEY_ID`（公式の既定の値から替えた） | server と migrate の `--env-file` |
 | `openmetadata-db.env` | `MYSQL_ROOT_PASSWORD` | DB の `--env-file` |
 | `openmetadata-admin-password` | 替えた admin の password | 管理の API・画面 |
-| `openmetadata-ceo-password` | CEO の利用者 `ceo` の password | 画面で承認する |
+| `openmetadata-ceo-password` | HUMAN の利用者 `ceo` の password | 画面で承認する |
 | `openmetadata-pm-password` | 前の reviewer の利用者 `pm` の password | 承認の履歴を見る時だけ |
 | `openmetadata-writer-password` | 書く利用者 `glossary-writer` の password | 用語を移す・足す時だけ |
 | `openmetadata-reader-token` | 読むだけの bot `glossary-reader` の JWT | 断片の書き出し |
@@ -123,7 +123,7 @@ migrate の log の終わりに `Migration Run finished for Version: 2.1.1` と 
 | 名 | email（login に使う） | 種類 | 役 | 使う所 |
 |---|---|---|---|---|
 | `admin` | `admin@open-metadata.org` | 利用者 | 管理 | 立てる・利用者を作る。password は替えた |
-| `ceo` | `ceo@open-metadata.org` | 利用者（CEO） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
+| `ceo` | `ceo@open-metadata.org` | 利用者（HUMAN） | `DataConsumer` | 用語集の reviewer。画面の Task で承認する |
 | `pm` | `pm@open-metadata.org` | 利用者（前の役職名 Product Manager） | `DataConsumer` | 前の reviewer。承認の履歴（2026-12-25 まで）が、この名で残る。消さない |
 | `glossary-writer` | `glossary-writer@open-metadata.org` | **利用者（bot でない）** | `GlossaryWriter`（自前の役。policy `GlossaryWriterPolicy`: `glossaryTerm` に Create・EditDescription・EditDisplayName、`glossary`・`glossaryTerm` に ViewAll。2026-12-05 に EditAll から絞った） | 用語を移す・足す・直す時だけ（戻した間。メンバーは MCP の書く口 `openmetadata-write` でも直す） |
 | `glossary-reader` | `glossary-reader@open-metadata.org`（bot なので login しない。token で読む） | bot | `GlossaryReader`（自前の役。policy `GlossaryReaderPolicy`: `glossary`・`glossaryTerm` に ViewAll だけ） | 断片の書き出し・MCP。token は期限なし。読むと 200、書くと 403 |
@@ -172,7 +172,7 @@ curl -s -H "Authorization: Bearer $READER_TOKEN" $API/permissions/glossaryTerm/n
 
 ### 書く利用者を無効にする・戻す
 
-`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の CEO の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題のメンバーが【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。メンバーの MCP の書く口（`openmetadata-write`。[メンバーが MCP で用語を読む](mcp.md)）も、戻した間だけつながる。無効にすると前の PAT は効かなくなる（戻しても 401 のまま）が、`bin/om-mcp-write-headers` は、OpenMetadata が手元の PAT を断れば作り直すので、戻した後の 1 度目のつなぎから通る（2026-12-10 の t-zpjz・t-2gjz では、断られた PAT を期限まで返し続け、`/mcp` のつなぎ直しを 2 度頼んだ。t-kvkh で直した）。
+`glossary-writer` は、**使わない間は無効にしておく**（2026-12-05 の HUMAN の決め。t-w78y の confirm-4 の後に聞き直した）。用語を直す課題のメンバーが【ask-devops】で頼み、直し終えたら無効に戻す。無効は soft delete で、login が 401 になる。次に要る時に戻す（password は同じ）。メンバーの MCP の書く口（`openmetadata-write`。[メンバーが MCP で用語を読む](mcp.md)）も、戻した間だけつながる。無効にすると前の PAT は効かなくなる（戻しても 401 のまま）が、`bin/om-mcp-write-headers` は、OpenMetadata が手元の PAT を断れば作り直すので、戻した後の 1 度目のつなぎから通る（2026-12-10 の t-zpjz・t-2gjz では、断られた PAT を期限まで返し続け、`/mcp` のつなぎ直しを 2 度頼んだ。t-kvkh で直した）。
 
 > [!WARNING]
 > **戻した間は、書く利用者で承認を飛ばせる道が 1 つ残る。**項を作る時の中身に reviewers に自分を書くと、承認の workflow が項をすぐ Approved にする（作った人が reviewer なので自分で承認した扱い。役を絞っても、作る権限は reviewers の欄を見ない。2026-12-05。台帳 #1052）。だから MCP の書く口では項を作る `create_entity` を止め、戻す間はできるだけ短くする。REST で項を作る時は reviewers を書かない。workflow でこの自動の承認を外せるかは、別の課題で調べる。
@@ -237,7 +237,7 @@ Airflow（ingestion）は足さなくてよい。
 
 ## 止める・起こし直す
 
-止まった時（host を起こし直した後など）は、CEO が、自分の terminal で、TPM メンバーを起こす folder（ai）に移って `roster setup` を打つ。止まっている物だけを、DB → 検索 → server の順に、前の物が答えるのを待って起こし、終わりに `http://127.0.0.1:8808/api/v1/system/health` が 200 を返すかを見る（宣言は `.claude/roles/config.jsonc` の `infra.openmetadata` の `start`・`ready`・`healthz`）。ほかのサービスの止まっている物も、一緒に起こす。
+止まった時（host を起こし直した後など）は、HUMAN が、自分の terminal で、TPM メンバーを起こす folder（ai）に移って `roster setup` を打つ。止まっている物だけを、DB → 検索 → server の順に、前の物が答えるのを待って起こし、終わりに `http://127.0.0.1:8808/api/v1/system/health` が 200 を返すかを見る（宣言は `.claude/roles/config.jsonc` の `infra.openmetadata` の `start`・`ready`・`healthz`）。ほかのサービスの止まっている物も、一緒に起こす。
 
 - 見るだけなら `roster setup --check`（どのメンバーも打てる）。止まっていれば「8. 設定が宣言した container（openmetadata）: 止まっている（起こす: …）」と出る。
 - 起こすだけで、作らない・版を上げない。container が無い時は、上の「起こす」で作る。
